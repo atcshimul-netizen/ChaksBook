@@ -27,7 +27,7 @@ export async function runInitialMigration() {
   const migrationDirectory = dirname(fileURLToPath(import.meta.url));
   const sql = await readFile(resolve(migrationDirectory, '001_initial_schema.sql'), 'utf8');
   const statements = sql
-    .replace(/^\\s*--.*$/gm, '')
+    .replace(/^\s*--.*$/gm, '')
     .split(';')
     .map((statement) => statement.trim())
     .filter(Boolean);
