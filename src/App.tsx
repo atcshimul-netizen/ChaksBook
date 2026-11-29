@@ -192,16 +192,16 @@ export default function App() {
           {mode === 'verify' ? (
             <div className="auth-result">
               <span className="result-icon"><Mail size={23} /></span>
-              <h2>ইমেইল যাচাই</h2>
-              {busy && <p>আপনার ইমেইল যাচাই করা হচ্ছে…</p>}
+              <h2>{language === 'bn' ? 'ইমেইল যাচাই' : 'Email Verification'}</h2>
+              {busy && <p>{language === 'bn' ? 'আপনার ইমেইল যাচাই করা হচ্ছে…' : 'Verifying your email…'}</p>}
               {message && <p className="success-message">{message}</p>}
               {error && <p className="error-message">{error}</p>}
-              <button className="primary-button" onClick={() => { setMode('login'); setError(''); setMessage(''); window.history.replaceState({}, '', '/'); }}>লগইন পেজে যান</button>
+              <button className="primary-button" onClick={() => { setMode('login'); setError(''); setMessage(''); window.history.replaceState({}, '', '/'); }}>{language === 'bn' ? 'লগইন পেজে যান' : 'Go to Login'}</button>
             </div>
           ) : mode === 'dashboard' && user ? (
             <div className="admin-dashboard">
               <div className="admin-heading">
-                <div><span className="admin-kicker">CHAKSBOOK MANAGEMENT</span><h2>{language === 'bn' ? 'অ্যাডমিন ড্যাশবোর্ড' : 'Admin Dashboard'}</h2><p>{user.displayName} · Administrator</p></div>
+                <div><span className="admin-kicker">ADMINISTRATION</span><h2>{language === 'bn' ? 'অ্যাডমিন ড্যাশবোর্ড' : 'Admin Dashboard'}</h2><p>{user.displayName} · Administrator</p></div>
                 <button className="back-button" onClick={() => { setMode('account'); setMessage(''); }}>{language === 'bn' ? 'ফিরে যান' : 'Back'}</button>
               </div>
               <nav className="admin-tabs">
@@ -209,7 +209,7 @@ export default function App() {
                 <button className={adminTab === 'members' ? 'selected' : ''} onClick={() => { setAdminTab('members'); setMessage(''); }}>{language === 'bn' ? 'সদস্যপদ অনুরোধ' : 'Membership Requests'}</button>
                 <button className={adminTab === 'activity' ? 'selected' : ''} onClick={() => { setAdminTab('activity'); setMessage(''); }}>{language === 'bn' ? 'অ্যাক্টিভিটি লগ' : 'Activity Log'}</button>
               </nav>
-              {adminBusy && <p className="admin-muted">তথ্য লোড হচ্ছে…</p>}
+              {adminBusy && <p className="admin-muted">{language === 'bn' ? 'তথ্য লোড হচ্ছে…' : 'Loading…'}</p>}
               {adminError && <p className="error-message">{adminError}</p>}
               {message && <p className="success-message">{message}</p>}
               {adminTab === 'overview' && overview && (
@@ -219,14 +219,14 @@ export default function App() {
                     <div className="admin-stat"><span>{language === 'bn' ? 'সদস্যপদ অনুরোধ' : 'Membership Requests'}</span><strong>{overview.counts.pendingMemberships}</strong></div>
                     <div className="admin-stat"><span>{language === 'bn' ? 'অমীমাংসিত রিপোর্ট' : 'Unresolved Reports'}</span><strong>{overview.counts.unresolvedReports}</strong></div>
                   </div>
-                  <div className="admin-panel"><h3>{language === 'bn' ? 'সাম্প্রতিক মডারেশন কার্যক্রম' : 'Recent Moderation Activity'}</h3>{overview.recentActivity.length ? overview.recentActivity.map(item => <div className="activity-row" key={item.id}><strong>{item.actor_name || 'System'}</strong><span>{item.action_type.replaceAll('_',' ')}</span><small>{new Date(item.created_at).toLocaleString()}</small></div>) : <p className="admin-muted">এখনো কোনো কার্যক্রম নেই।</p>}</div>
+                  <div className="admin-panel"><h3>{language === 'bn' ? 'সাম্প্রতিক মডারেশন কার্যক্রম' : 'Recent Moderation Activity'}</h3>{overview.recentActivity.length ? overview.recentActivity.map(item => <div className="activity-row" key={item.id}><strong>{item.actor_name || 'System'}</strong><span>{item.action_type.replaceAll('_',' ')}</span><small>{new Date(item.created_at).toLocaleString()}</small></div>) : <p className="admin-muted">{language === 'bn' ? 'এখনো কোনো কার্যক্রম নেই।' : 'No activity yet.'}</p>}</div>
                 </>
               )}
               {adminTab === 'members' && (
-                <div className="admin-panel"><h3>{language === 'bn' ? 'সদস্যপদ অনুরোধ' : 'Membership Requests'}</h3>{requests.length ? requests.map(item => <div className="request-row" key={item.request_id}><div className="request-person"><strong>{item.display_name}</strong><span>{item.email}</span><small>{new Date(item.requested_at).toLocaleDateString()}</small></div><div className="request-actions"><button disabled={adminBusy} onClick={() => decideMembership(item.request_id, 'approve')}>{language === 'bn' ? 'অনুমোদন' : 'Approve'}</button><button className="reject-button" disabled={adminBusy} onClick={() => decideMembership(item.request_id, 'reject')}>{language === 'bn' ? 'প্রত্যাখ্যান' : 'Decline'}</button></div></div>) : <p className="admin-muted">এখন কোনো অপেক্ষমাণ যাচাইকৃত আবেদন নেই।</p>}</div>
+                <div className="admin-panel"><h3>{language === 'bn' ? 'সদস্যপদ অনুরোধ' : 'Membership Requests'}</h3>{requests.length ? requests.map(item => <div className="request-row" key={item.request_id}><div className="request-person"><strong>{item.display_name}</strong><span>{item.email}</span><small>{new Date(item.requested_at).toLocaleDateString()}</small></div><div className="request-actions"><button disabled={adminBusy} onClick={() => decideMembership(item.request_id, 'approve')}>{language === 'bn' ? 'অনুমোদন' : 'Approve'}</button><button className="reject-button" disabled={adminBusy} onClick={() => decideMembership(item.request_id, 'reject')}>{language === 'bn' ? 'প্রত্যাখ্যান' : 'Decline'}</button></div></div>) : <p className="admin-muted">{language === 'bn' ? 'এখন কোনো অপেক্ষমাণ যাচাইকৃত আবেদন নেই।' : 'No verified membership requests are waiting for approval.'}</p>}</div>
               )}
               {adminTab === 'activity' && (
-                <div className="admin-panel"><h3>অ্যাক্টিভিটি লগ</h3>{activityRows.length ? activityRows.map(item => <div className="activity-row" key={item.id}><strong>{item.actor_name || 'System'}</strong><span>{item.action_type.replaceAll('_',' ')}</span><small>{new Date(item.created_at).toLocaleString()}</small></div>) : <p className="admin-muted">এখনো কোনো কার্যক্রম নেই।</p>}</div>
+                <div className="admin-panel"><h3>{language === 'bn' ? 'অ্যাক্টিভিটি লগ' : 'Activity Log'}</h3>{activityRows.length ? activityRows.map(item => <div className="activity-row" key={item.id}><strong>{item.actor_name || 'System'}</strong><span>{item.action_type.replaceAll('_',' ')}</span><small>{new Date(item.created_at).toLocaleString()}</small></div>) : <p className="admin-muted">{language === 'bn' ? 'এখনো কোনো কার্যক্রম নেই।' : 'No activity yet.'}</p>}</div>
               )}
             </div>
           ) : mode === 'account' && user ? (
@@ -253,7 +253,7 @@ export default function App() {
                 {mode === 'register' && (
                   <label className="field">
                     <span>{language === 'bn' ? 'আপনার নাম' : 'Your Name'}</span>
-                    <div className="input-wrap"><UserRound size={18} /><input value={name} onChange={e => setName(e.target.value)} placeholder="নাম লিখুন" minLength={2} maxLength={80} required autoComplete="name" /></div>
+                    <div className="input-wrap"><UserRound size={18} /><input value={name} onChange={e => setName(e.target.value)} placeholder={language === 'bn' ? 'নাম লিখুন' : 'Enter your name'} minLength={2} maxLength={80} required autoComplete="name" /></div>
                   </label>
                 )}
                 <label className="field">
@@ -262,13 +262,13 @@ export default function App() {
                 </label>
                 <label className="field">
                   <span>{language === 'bn' ? 'পাসওয়ার্ড' : 'Password'}</span>
-                  <div className="input-wrap"><LockKeyhole size={18} /><input type="password" value={password} onChange={e => setPassword(e.target.value)} placeholder={mode === 'register' ? 'কমপক্ষে ১০ অক্ষর' : 'পাসওয়ার্ড লিখুন'} minLength={mode === 'register' ? 10 : 1} required autoComplete={mode === 'register' ? 'new-password' : 'current-password'} /></div>
+                  <div className="input-wrap"><LockKeyhole size={18} /><input type="password" value={password} onChange={e => setPassword(e.target.value)} placeholder={mode === 'register' ? (language === 'bn' ? 'কমপক্ষে ১০ অক্ষর' : 'At least 10 characters') : (language === 'bn' ? 'পাসওয়ার্ড লিখুন' : 'Enter your password')} minLength={mode === 'register' ? 10 : 1} required autoComplete={mode === 'register' ? 'new-password' : 'current-password'} /></div>
                 </label>
                 {error && <p className="error-message" role="alert">{error}</p>}
                 {message && <p className="success-message" role="status">{message}</p>}
                 <button className="primary-button" type="submit" disabled={busy}>{busy ? 'অপেক্ষা করুন…' : mode === 'register' ? 'Create Account' : 'Log In'}</button>
               </form>
-              <p className="form-footnote">ইমেইল যাচাই এবং অ্যাডমিনের সদস্যপদ অনুমোদন ছাড়া পোস্ট বা মন্তব্য করা যাবে না।</p>
+              <p className="form-footnote">{language === 'bn' ? 'ইমেইল যাচাই এবং অ্যাডমিনের সদস্যপদ অনুমোদন ছাড়া পোস্ট বা মন্তব্য করা যাবে না।' : 'You must verify your email and have your membership approved by an admin before you can post or comment.'}</p>
             </>
           )}
         </section>
