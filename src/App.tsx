@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useState } from 'react';
-import { Coffee, Users, ShieldCheck, Mail, LockKeyhole, UserRound, ArrowLeft, CheckCircle2 } from 'lucide-react';
+import { Coffee, Users, ShieldCheck, Mail, LockKeyhole, UserRound, CheckCircle2 } from 'lucide-react';
 
 type User = {
   id: number;
