@@ -6,14 +6,14 @@ The independent online community platform for চা-খোর কল্যা�
 
 - React + TypeScript frontend
 - Vite build tooling
-- Node.js + Express application server
-- Basic health endpoint at `/api/health`
+- Node.js 22 + Express application server
+- MySQL connection pool using `mysql2`
+- Database-aware health endpoint at `/api/health`
 - Responsive starter screen
-- MySQL configuration template (database connection is not implemented yet)
 
 ## Local development
 
-Requirements: Node.js 20 or newer and npm.
+Requirements: Node.js 22.x and npm.
 
 ```bash
 npm install
@@ -32,14 +32,29 @@ npm start
 
 The Express server serves the production build on the port provided by the hosting environment (defaults to 3000).
 
-## Hostinger deployment notes
+## Hostinger deployment
 
+- Framework preset: Express
+- Node.js version: 22.x
+- Root directory: `./`
+- Package manager: npm
+- Entry file: `server.js`
 - Build command: `npm install && npm run build`
 - Start command: `npm start`
-- Entry file: `server.js`
-- Configure environment variables in hPanel; do not upload a real `.env` file to GitHub.
-- The MySQL database and credentials have not yet been created or configured.
+- Hostinger supplies the `PORT` environment variable automatically.
 
-## Important
+Configure these environment variables in hPanel. Do not upload a real `.env` file or commit credentials to GitHub:
 
-This is the initial application foundation, not a finished community platform. Authentication, database schema, media storage, moderation, posts, comments, reactions, notifications and dashboard features will be implemented and tested in later stages.
+- `NODE_ENV=production`
+- `DB_HOST=srv1630.hstgr.io`
+- `DB_PORT=3306`
+- `DB_NAME=u200801427_chaksbook`
+- `DB_USER=u200801427_chaksbook`
+- `DB_PASSWORD` — the password generated in Hostinger
+- `SESSION_SECRET` — a long, random secret; required when session authentication is implemented
+
+The `/api/health` endpoint checks whether the database settings exist and whether MySQL responds to a simple query. It returns HTTP 503 until the database credentials are configured and the database is reachable.
+
+## Current scope
+
+This is the initial application foundation, not a finished community platform. The current work establishes the deployment runtime and database connection layer. Authentication, database schema/migrations, media storage, moderation, posts, comments, reactions, notifications and dashboard features still need to be implemented and tested.
