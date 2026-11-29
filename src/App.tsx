@@ -179,12 +179,12 @@ export default function App() {
 
       <section className="auth-shell">
         <div className="auth-intro">
-          <div className="eyebrow"><span className="status-dot" /> THE CHAKOSH COMMUNITY</div>
-          <h1>চা-খোরদের নিজস্ব <span>ঠিকানা।</span></h1>
-          <p>চাকস-এর নিজস্ব অনলাইন কমিউনিটিতে যোগ দিন। পরিচিত মানুষ, আড্ডা আর চায়ের গল্প—সবকিছু এক জায়গায়।</p>
+          <div className="eyebrow"><span className="status-dot" /> {language === 'bn' ? 'THE CHAKOSH COMMUNITY' : 'THE CHAKOSH COMMUNITY'}</div>
+          <h1>{language === 'bn' ? <>চা-খোরদের নিজস্ব <span>ঠিকানা।</span></> : <>Your community, <span>your place.</span></>}</h1>
+          <p>{language === 'bn' ? 'চাকস-এর নিজস্ব অনলাইন কমিউনিটিতে যোগ দিন। পরিচিত মানুষ, আড্ডা আর চায়ের গল্প—সবকিছু এক জায়গায়।' : 'Join Chakosh’s own online community. Familiar faces, conversations and tea stories—all in one place.'}</p>
           <div className="feature-row">
-            <div className="feature"><Users size={17} /><span>একটি কমিউনিটি</span></div>
-            <div className="feature"><ShieldCheck size={17} /><span>মডারেটেড পরিবেশ</span></div>
+            <div className="feature"><Users size={17} /><span>{language === 'bn' ? 'একটি কমিউনিটি' : 'One community'}</span></div>
+            <div className="feature"><ShieldCheck size={17} /><span>{language === 'bn' ? 'মডারেটেড পরিবেশ' : 'Moderated community'}</span></div>
           </div>
         </div>
 
@@ -201,13 +201,13 @@ export default function App() {
           ) : mode === 'dashboard' && user ? (
             <div className="admin-dashboard">
               <div className="admin-heading">
-                <div><span className="admin-kicker">CHAKSBOOK MANAGEMENT</span><h2>অ্যাডমিন ড্যাশবোর্ড</h2><p>{user.displayName} · Administrator</p></div>
-                <button className="back-button" onClick={() => { setMode('account'); setMessage(''); }}>ফিরে যান</button>
+                <div><span className="admin-kicker">CHAKSBOOK MANAGEMENT</span><h2>{language === 'bn' ? 'অ্যাডমিন ড্যাশবোর্ড' : 'Admin Dashboard'}</h2><p>{user.displayName} · Administrator</p></div>
+                <button className="back-button" onClick={() => { setMode('account'); setMessage(''); }}>{language === 'bn' ? 'ফিরে যান' : 'Back'}</button>
               </div>
               <nav className="admin-tabs">
-                <button className={adminTab === 'overview' ? 'selected' : ''} onClick={() => { setAdminTab('overview'); setMessage(''); }}>ওভারভিউ</button>
-                <button className={adminTab === 'members' ? 'selected' : ''} onClick={() => { setAdminTab('members'); setMessage(''); }}>সদস্যপদ অনুরোধ</button>
-                <button className={adminTab === 'activity' ? 'selected' : ''} onClick={() => { setAdminTab('activity'); setMessage(''); }}>অ্যাক্টিভিটি লগ</button>
+                <button className={adminTab === 'overview' ? 'selected' : ''} onClick={() => { setAdminTab('overview'); setMessage(''); }}>{language === 'bn' ? 'ওভারভিউ' : 'Overview'}</button>
+                <button className={adminTab === 'members' ? 'selected' : ''} onClick={() => { setAdminTab('members'); setMessage(''); }}>{language === 'bn' ? 'সদস্যপদ অনুরোধ' : 'Membership Requests'}</button>
+                <button className={adminTab === 'activity' ? 'selected' : ''} onClick={() => { setAdminTab('activity'); setMessage(''); }}>{language === 'bn' ? 'অ্যাক্টিভিটি লগ' : 'Activity Log'}</button>
               </nav>
               {adminBusy && <p className="admin-muted">তথ্য লোড হচ্ছে…</p>}
               {adminError && <p className="error-message">{adminError}</p>}
@@ -215,15 +215,15 @@ export default function App() {
               {adminTab === 'overview' && overview && (
                 <>
                   <div className="admin-stat-grid">
-                    <div className="admin-stat"><span>অপেক্ষমাণ পোস্ট</span><strong>{overview.counts.pendingPosts}</strong></div>
-                    <div className="admin-stat"><span>সদস্যপদ অনুরোধ</span><strong>{overview.counts.pendingMemberships}</strong></div>
-                    <div className="admin-stat"><span>অমীমাংসিত রিপোর্ট</span><strong>{overview.counts.unresolvedReports}</strong></div>
+                    <div className="admin-stat"><span>{language === 'bn' ? 'অপেক্ষমাণ পোস্ট' : 'Pending Posts'}</span><strong>{overview.counts.pendingPosts}</strong></div>
+                    <div className="admin-stat"><span>{language === 'bn' ? 'সদস্যপদ অনুরোধ' : 'Membership Requests'}</span><strong>{overview.counts.pendingMemberships}</strong></div>
+                    <div className="admin-stat"><span>{language === 'bn' ? 'অমীমাংসিত রিপোর্ট' : 'Unresolved Reports'}</span><strong>{overview.counts.unresolvedReports}</strong></div>
                   </div>
-                  <div className="admin-panel"><h3>সাম্প্রতিক মডারেশন কার্যক্রম</h3>{overview.recentActivity.length ? overview.recentActivity.map(item => <div className="activity-row" key={item.id}><strong>{item.actor_name || 'System'}</strong><span>{item.action_type.replaceAll('_',' ')}</span><small>{new Date(item.created_at).toLocaleString()}</small></div>) : <p className="admin-muted">এখনো কোনো কার্যক্রম নেই।</p>}</div>
+                  <div className="admin-panel"><h3>{language === 'bn' ? 'সাম্প্রতিক মডারেশন কার্যক্রম' : 'Recent Moderation Activity'}</h3>{overview.recentActivity.length ? overview.recentActivity.map(item => <div className="activity-row" key={item.id}><strong>{item.actor_name || 'System'}</strong><span>{item.action_type.replaceAll('_',' ')}</span><small>{new Date(item.created_at).toLocaleString()}</small></div>) : <p className="admin-muted">এখনো কোনো কার্যক্রম নেই।</p>}</div>
                 </>
               )}
               {adminTab === 'members' && (
-                <div className="admin-panel"><h3>সদস্যপদ অনুমোদনের অনুরোধ</h3>{requests.length ? requests.map(item => <div className="request-row" key={item.request_id}><div className="request-person"><strong>{item.display_name}</strong><span>{item.email}</span><small>{new Date(item.requested_at).toLocaleDateString()}</small></div><div className="request-actions"><button disabled={adminBusy} onClick={() => decideMembership(item.request_id, 'approve')}>অনুমোদন</button><button className="reject-button" disabled={adminBusy} onClick={() => decideMembership(item.request_id, 'reject')}>প্রত্যাখ্যান</button></div></div>) : <p className="admin-muted">এখন কোনো অপেক্ষমাণ যাচাইকৃত আবেদন নেই।</p>}</div>
+                <div className="admin-panel"><h3>{language === 'bn' ? 'সদস্যপদ অনুরোধ' : 'Membership Requests'}</h3>{requests.length ? requests.map(item => <div className="request-row" key={item.request_id}><div className="request-person"><strong>{item.display_name}</strong><span>{item.email}</span><small>{new Date(item.requested_at).toLocaleDateString()}</small></div><div className="request-actions"><button disabled={adminBusy} onClick={() => decideMembership(item.request_id, 'approve')}>{language === 'bn' ? 'অনুমোদন' : 'Approve'}</button><button className="reject-button" disabled={adminBusy} onClick={() => decideMembership(item.request_id, 'reject')}>{language === 'bn' ? 'প্রত্যাখ্যান' : 'Decline'}</button></div></div>) : <p className="admin-muted">এখন কোনো অপেক্ষমাণ যাচাইকৃত আবেদন নেই।</p>}</div>
               )}
               {adminTab === 'activity' && (
                 <div className="admin-panel"><h3>অ্যাক্টিভিটি লগ</h3>{activityRows.length ? activityRows.map(item => <div className="activity-row" key={item.id}><strong>{item.actor_name || 'System'}</strong><span>{item.action_type.replaceAll('_',' ')}</span><small>{new Date(item.created_at).toLocaleString()}</small></div>) : <p className="admin-muted">এখনো কোনো কার্যক্রম নেই।</p>}</div>
@@ -232,48 +232,48 @@ export default function App() {
           ) : mode === 'account' && user ? (
             <div className="auth-result">
               <span className="result-icon"><CheckCircle2 size={24} /></span>
-              <h2>স্বাগতম, {user.displayName}</h2>
+              <h2>{language === 'bn' ? 'স্বাগতম' : 'Welcome'}, {user.displayName}</h2>
               <p>{user.email}</p>
               <div className="status-panel">
-                <strong>{user.accountStatus === 'active' ? 'সদস্যপদ অনুমোদিত' : 'সদস্যপদ অনুমোদনের অপেক্ষায়'}</strong>
-                <span>{user.accountStatus === 'active' ? 'আপনি ChaksBook-এর সদস্য।' : 'আপনার ইমেইল যাচাই সম্পন্ন। অ্যাডমিন অনুমোদন দিলে আপনি পোস্ট ও মন্তব্য করতে পারবেন।'}</span>
+                <strong>{user.accountStatus === 'active' ? 'Membership Approved' : 'Membership Pending Approval'}</strong>
+                <span>{user.accountStatus === 'active' ? 'You are a ChaksBook member.' : 'Your email is verified. You can post and comment once an admin approves your membership.'}</span>
               </div>
-              {user.role === 'admin' && <button className="primary-button admin-launch" onClick={() => { setMode('dashboard'); setAdminTab('overview'); setMessage(''); }}>অ্যাডমিন ড্যাশবোর্ড খুলুন</button>}
-              <button className="primary-button" onClick={logout} disabled={busy}>লগআউট</button>
+              {user.role === 'admin' && <button className="primary-button admin-launch" onClick={() => { setMode('dashboard'); setAdminTab('overview'); setMessage(''); }}>{language === 'bn' ? 'অ্যাডমিন ড্যাশবোর্ড খুলুন' : 'Open Admin Dashboard'}</button>}
+              <button className="primary-button" onClick={logout} disabled={busy}>{language === 'bn' ? 'লগআউট' : 'Log Out'}</button>
             </div>
           ) : (
             <>
               <div className="auth-tabs">
-                <button className={mode === 'login' ? 'active' : ''} onClick={() => { setMode('login'); setError(''); setMessage(''); }}>লগইন</button>
-                <button className={mode === 'register' ? 'active' : ''} onClick={() => { setMode('register'); setError(''); setMessage(''); }}>নতুন অ্যাকাউন্ট</button>
+                <button className={mode === 'login' ? 'active' : ''} onClick={() => { setMode('login'); setError(''); setMessage(''); }}>{language === 'bn' ? 'লগইন' : 'Log In'}</button>
+                <button className={mode === 'register' ? 'active' : ''} onClick={() => { setMode('register'); setError(''); setMessage(''); }}>{language === 'bn' ? 'নতুন অ্যাকাউন্ট' : 'Create Account'}</button>
               </div>
-              <h2>{mode === 'register' ? 'ChaksBook-এ যোগ দিন' : 'আপনার অ্যাকাউন্টে লগইন করুন'}</h2>
-              <p className="form-subtitle">{mode === 'register' ? 'অ্যাকাউন্ট তৈরি করে ইমেইল যাচাইয়ের অনুরোধ পাঠান।' : 'চাকস কমিউনিটিতে ফিরে আসুন।'}</p>
+              <h2>{mode === 'register' ? 'Join ChaksBook' : 'Log in to your account'}</h2>
+              <p className="form-subtitle">{mode === 'register' ? 'Create an account and verify your email address.' : 'Welcome back to the Chakosh community.'}</p>
               <form onSubmit={submit}>
                 {mode === 'register' && (
                   <label className="field">
-                    <span>আপনার নাম</span>
+                    <span>{language === 'bn' ? 'আপনার নাম' : 'Your Name'}</span>
                     <div className="input-wrap"><UserRound size={18} /><input value={name} onChange={e => setName(e.target.value)} placeholder="নাম লিখুন" minLength={2} maxLength={80} required autoComplete="name" /></div>
                   </label>
                 )}
                 <label className="field">
-                  <span>ইমেইল ঠিকানা</span>
+                  <span>{language === 'bn' ? 'ইমেইল ঠিকানা' : 'Email Address'}</span>
                   <div className="input-wrap"><Mail size={18} /><input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="name@example.com" required autoComplete="email" /></div>
                 </label>
                 <label className="field">
-                  <span>পাসওয়ার্ড</span>
+                  <span>{language === 'bn' ? 'পাসওয়ার্ড' : 'Password'}</span>
                   <div className="input-wrap"><LockKeyhole size={18} /><input type="password" value={password} onChange={e => setPassword(e.target.value)} placeholder={mode === 'register' ? 'কমপক্ষে ১০ অক্ষর' : 'পাসওয়ার্ড লিখুন'} minLength={mode === 'register' ? 10 : 1} required autoComplete={mode === 'register' ? 'new-password' : 'current-password'} /></div>
                 </label>
                 {error && <p className="error-message" role="alert">{error}</p>}
                 {message && <p className="success-message" role="status">{message}</p>}
-                <button className="primary-button" type="submit" disabled={busy}>{busy ? 'অপেক্ষা করুন…' : mode === 'register' ? 'অ্যাকাউন্ট তৈরি করুন' : 'লগইন'}</button>
+                <button className="primary-button" type="submit" disabled={busy}>{busy ? 'অপেক্ষা করুন…' : mode === 'register' ? 'Create Account' : 'Log In'}</button>
               </form>
               <p className="form-footnote">ইমেইল যাচাই এবং অ্যাডমিনের সদস্যপদ অনুমোদন ছাড়া পোস্ট বা মন্তব্য করা যাবে না।</p>
             </>
           )}
         </section>
       </section>
-      <footer>চা-খোর কল্যাণ সমিতি (চাকস) <span>·</span> ChaksBook</footer>
+      <footer>{language === 'bn' ? 'চা-খোর কল্যাণ সমিতি (চাকস)' : 'Chakosh Community'} <span>·</span> ChaksBook</footer>
     </main>
   );
 }
