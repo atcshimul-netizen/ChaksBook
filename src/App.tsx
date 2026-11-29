@@ -1,6 +1,9 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { Coffee, Users, ShieldCheck, Mail, LockKeyhole, UserRound, CheckCircle2 } from 'lucide-react';
 
+type AdminOverview = { counts: { pendingPosts: number; pendingMemberships: number; unresolvedReports: number }; recentActivity: Array<{ id: number; action_type: string; target_type: string; target_id: number; created_at: string; actor_name: string | null }> };
+type MembershipRequest = { request_id: number; user_id: number; display_name: string; email: string; requested_at: string };
+
 type User = {
   id: number;
   displayName: string;
@@ -13,7 +16,7 @@ type User = {
 const API = '/api/auth';
 
 export default function App() {
-  const [mode, setMode] = useState<'login' | 'register' | 'verify' | 'account'>('login');
+  const [mode, setMode] = useState<'login' | 'register' | 'verify' | 'account' | 'dashboard'>('login');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -21,6 +24,11 @@ export default function App() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [user, setUser] = useState<User | null>(null);
+  const [adminTab, setAdminTab] = useState<'overview' | 'members' | 'activity'>('overview');
+  const [overview, setOverview] = useState<AdminOverview | null>(null);
+  const [requests, setRequests] = useState<MembershipRequest[]>([]);
+  const [adminBusy, setAdminBusy] = useState(false);
+  const [adminError, setAdminError] = useState('');
 
   const verificationToken = new URLSearchParams(window.location.search).get('token');
 
@@ -53,6 +61,59 @@ export default function App() {
       })
       .catch(() => undefined);
   }, []);
+
+  useEffect(() => {
+    if (mode !== 'dashboard') return;
+    setAdminBusy(true);
+    setAdminError('');
+    const load = async () => {
+      try {
+        const response = await fetch('/api/admin/overview', { credentials: 'include' });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'ড্যাশবোর্ড লোড করা যায়নি।');
+        setOverview(data);
+        if (adminTab === 'members') {
+          const memberResponse = await fetch('/api/admin/membership-requests', { credentials: 'include' });
+          const memberData = await memberResponse.json();
+          if (!memberResponse.ok) throw new Error(memberData.error || 'সদস্যপদ অনুরোধ লোড করা যায়নি।');
+          setRequests(memberData.requests);
+        }
+        if (adminTab === 'activity') setOverview(data);
+      } catch (err) {
+        setAdminError(err instanceof Error ? err.message : 'একটি সমস্যা হয়েছে।');
+      } finally {
+        setAdminBusy(false);
+      }
+    };
+    load();
+  }, [mode, adminTab]);
+
+  async function decideMembership(requestId: number, decision: 'approve' | 'reject') {
+    const reason = decision === 'reject' ? window.prompt('আবেদন প্রত্যাখ্যানের কারণ লিখুন:') : '';
+    if (decision === 'reject' && !reason?.trim()) return;
+    setAdminBusy(true);
+    setAdminError('');
+    try {
+      const response = await fetch(`/api/admin/membership-requests/${requestId}/decision`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ decision, reason })
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'সিদ্ধান্ত সংরক্ষণ করা যায়নি।');
+      setMessage(data.message);
+      const refreshed = await fetch('/api/admin/membership-requests', { credentials: 'include' });
+      const refreshedData = await refreshed.json();
+      if (refreshed.ok) setRequests(refreshedData.requests);
+      const summary = await fetch('/api/admin/overview', { credentials: 'include' });
+      if (summary.ok) setOverview(await summary.json());
+    } catch (err) {
+      setAdminError(err instanceof Error ? err.message : 'একটি সমস্যা হয়েছে।');
+    } finally {
+      setAdminBusy(false);
+    }
+  }
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -130,6 +191,37 @@ export default function App() {
               {error && <p className="error-message">{error}</p>}
               <button className="primary-button" onClick={() => { setMode('login'); setError(''); setMessage(''); window.history.replaceState({}, '', '/'); }}>লগইন পেজে যান</button>
             </div>
+          ) : mode === 'dashboard' && user ? (
+            <div className="admin-dashboard">
+              <div className="admin-heading">
+                <div><span className="admin-kicker">CHAKSBOOK MANAGEMENT</span><h2>অ্যাডমিন ড্যাশবোর্ড</h2><p>{user.displayName} · Administrator</p></div>
+                <button className="back-button" onClick={() => { setMode('account'); setMessage(''); }}>ফিরে যান</button>
+              </div>
+              <nav className="admin-tabs">
+                <button className={adminTab === 'overview' ? 'selected' : ''} onClick={() => { setAdminTab('overview'); setMessage(''); }}>ওভারভিউ</button>
+                <button className={adminTab === 'members' ? 'selected' : ''} onClick={() => { setAdminTab('members'); setMessage(''); }}>সদস্যপদ অনুরোধ</button>
+                <button className={adminTab === 'activity' ? 'selected' : ''} onClick={() => { setAdminTab('activity'); setMessage(''); }}>অ্যাক্টিভিটি লগ</button>
+              </nav>
+              {adminBusy && <p className="admin-muted">তথ্য লোড হচ্ছে…</p>}
+              {adminError && <p className="error-message">{adminError}</p>}
+              {message && <p className="success-message">{message}</p>}
+              {adminTab === 'overview' && overview && (
+                <>
+                  <div className="admin-stat-grid">
+                    <div className="admin-stat"><span>অপেক্ষমাণ পোস্ট</span><strong>{overview.counts.pendingPosts}</strong></div>
+                    <div className="admin-stat"><span>সদস্যপদ অনুরোধ</span><strong>{overview.counts.pendingMemberships}</strong></div>
+                    <div className="admin-stat"><span>অমীমাংসিত রিপোর্ট</span><strong>{overview.counts.unresolvedReports}</strong></div>
+                  </div>
+                  <div className="admin-panel"><h3>সাম্প্রতিক মডারেশন কার্যক্রম</h3>{overview.recentActivity.length ? overview.recentActivity.map(item => <div className="activity-row" key={item.id}><strong>{item.actor_name || 'System'}</strong><span>{item.action_type.replaceAll('_',' ')}</span><small>{new Date(item.created_at).toLocaleString()}</small></div>) : <p className="admin-muted">এখনো কোনো কার্যক্রম নেই।</p>}</div>
+                </>
+              )}
+              {adminTab === 'members' && (
+                <div className="admin-panel"><h3>সদস্যপদ অনুমোদনের অনুরোধ</h3>{requests.length ? requests.map(item => <div className="request-row" key={item.request_id}><div className="request-person"><strong>{item.display_name}</strong><span>{item.email}</span><small>{new Date(item.requested_at).toLocaleDateString()}</small></div><div className="request-actions"><button disabled={adminBusy} onClick={() => decideMembership(item.request_id, 'approve')}>অনুমোদন</button><button className="reject-button" disabled={adminBusy} onClick={() => decideMembership(item.request_id, 'reject')}>প্রত্যাখ্যান</button></div></div>) : <p className="admin-muted">এখন কোনো অপেক্ষমাণ যাচাইকৃত আবেদন নেই।</p>}</div>
+              )}
+              {adminTab === 'activity' && overview && (
+                <div className="admin-panel"><h3>সাম্প্রতিক অ্যাক্টিভিটি</h3>{overview.recentActivity.length ? overview.recentActivity.map(item => <div className="activity-row" key={item.id}><strong>{item.actor_name || 'System'}</strong><span>{item.action_type.replaceAll('_',' ')}</span><small>{new Date(item.created_at).toLocaleString()}</small></div>) : <p className="admin-muted">এখনো কোনো কার্যক্রম নেই।</p>}</div>
+              )}
+            </div>
           ) : mode === 'account' && user ? (
             <div className="auth-result">
               <span className="result-icon"><CheckCircle2 size={24} /></span>
@@ -139,6 +231,7 @@ export default function App() {
                 <strong>{user.accountStatus === 'active' ? 'সদস্যপদ অনুমোদিত' : 'সদস্যপদ অনুমোদনের অপেক্ষায়'}</strong>
                 <span>{user.accountStatus === 'active' ? 'আপনি ChaksBook-এর সদস্য।' : 'আপনার ইমেইল যাচাই সম্পন্ন। অ্যাডমিন অনুমোদন দিলে আপনি পোস্ট ও মন্তব্য করতে পারবেন।'}</span>
               </div>
+              {user.role === 'admin' && <button className="primary-button admin-launch" onClick={() => { setMode('dashboard'); setAdminTab('overview'); setMessage(''); }}>অ্যাডমিন ড্যাশবোর্ড খুলুন</button>}
               <button className="primary-button" onClick={logout} disabled={busy}>লগআউট</button>
             </div>
           ) : (
