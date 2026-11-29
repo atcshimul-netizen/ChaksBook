@@ -27,6 +27,9 @@
     "typescript": "^5.7.2",
     "vite": "^6.0.5",
     "nodemailer": "^6.10.1",
-    "@types/nodemailer": "^6.4.17"
+    "@types/nodemailer": "^6.4.17",
+    "bcryptjs": "^2.4.3",
+    "@types/bcryptjs": "^2.4.6",
+    "express-rate-limit": "^7.5.0"
   }
 }
