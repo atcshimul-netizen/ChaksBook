@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { getDatabasePool, isDatabaseConfigured } from './db.js';
 import { runMigrations } from './migrate.js';
+import { isEmailConfigured, verifyEmailTransport } from './services/email.js';
 
 const app = express();
 const __filename = fileURLToPath(import.meta.url);
@@ -52,6 +53,16 @@ async function start() {
     console.log(migration.applied
       ? `Database migration applied: ${migration.version}`
       : `Database schema already current: ${migration.version}`);
+    if (isEmailConfigured()) {
+      try {
+        await verifyEmailTransport();
+        console.log('SMTP connection verified successfully.');
+      } catch (emailError) {
+        console.error('SMTP verification failed:', emailError.message);
+      }
+    } else {
+      console.log('SMTP is not configured; outgoing email is disabled.');
+    }
     app.listen(port, '0.0.0.0', () => {
       console.log(`ChaksBook server listening on port ${port}`);
     });
