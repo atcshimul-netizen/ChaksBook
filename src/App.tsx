@@ -2,6 +2,7 @@ import { FormEvent, useEffect, useState } from 'react';
 import { Coffee, Users, ShieldCheck, Mail, LockKeyhole, UserRound, CheckCircle2 } from 'lucide-react';
 
 type AdminOverview = { counts: { pendingPosts: number; pendingMemberships: number; unresolvedReports: number }; recentActivity: Array<{ id: number; action_type: string; target_type: string; target_id: number; created_at: string; actor_name: string | null }> };
+type ActivityEntry = { id: number; action_type: string; target_type: string; target_id: number; created_at: string; actor_name: string | null };
 type MembershipRequest = { request_id: number; user_id: number; display_name: string; email: string; requested_at: string };
 
 type User = {
@@ -27,6 +28,7 @@ export default function App() {
   const [adminTab, setAdminTab] = useState<'overview' | 'members' | 'activity'>('overview');
   const [overview, setOverview] = useState<AdminOverview | null>(null);
   const [requests, setRequests] = useState<MembershipRequest[]>([]);
+  const [activityRows, setActivityRows] = useState<ActivityEntry[]>([]);
   const [adminBusy, setAdminBusy] = useState(false);
   const [adminError, setAdminError] = useState('');
 
@@ -78,7 +80,12 @@ export default function App() {
           if (!memberResponse.ok) throw new Error(memberData.error || 'সদস্যপদ অনুরোধ লোড করা যায়নি।');
           setRequests(memberData.requests);
         }
-        if (adminTab === 'activity') setOverview(data);
+        if (adminTab === 'activity') {
+          const activityResponse = await fetch('/api/admin/activity', { credentials: 'include' });
+          const activityData = await activityResponse.json();
+          if (!activityResponse.ok) throw new Error(activityData.error || 'অ্যাক্টিভিটি লগ লোড করা যায়নি।');
+          setActivityRows(activityData.activity);
+        }
       } catch (err) {
         setAdminError(err instanceof Error ? err.message : 'একটি সমস্যা হয়েছে।');
       } finally {
@@ -218,8 +225,8 @@ export default function App() {
               {adminTab === 'members' && (
                 <div className="admin-panel"><h3>সদস্যপদ অনুমোদনের অনুরোধ</h3>{requests.length ? requests.map(item => <div className="request-row" key={item.request_id}><div className="request-person"><strong>{item.display_name}</strong><span>{item.email}</span><small>{new Date(item.requested_at).toLocaleDateString()}</small></div><div className="request-actions"><button disabled={adminBusy} onClick={() => decideMembership(item.request_id, 'approve')}>অনুমোদন</button><button className="reject-button" disabled={adminBusy} onClick={() => decideMembership(item.request_id, 'reject')}>প্রত্যাখ্যান</button></div></div>) : <p className="admin-muted">এখন কোনো অপেক্ষমাণ যাচাইকৃত আবেদন নেই।</p>}</div>
               )}
-              {adminTab === 'activity' && overview && (
-                <div className="admin-panel"><h3>সাম্প্রতিক অ্যাক্টিভিটি</h3>{overview.recentActivity.length ? overview.recentActivity.map(item => <div className="activity-row" key={item.id}><strong>{item.actor_name || 'System'}</strong><span>{item.action_type.replaceAll('_',' ')}</span><small>{new Date(item.created_at).toLocaleString()}</small></div>) : <p className="admin-muted">এখনো কোনো কার্যক্রম নেই।</p>}</div>
+              {adminTab === 'activity' && (
+                <div className="admin-panel"><h3>অ্যাক্টিভিটি লগ</h3>{activityRows.length ? activityRows.map(item => <div className="activity-row" key={item.id}><strong>{item.actor_name || 'System'}</strong><span>{item.action_type.replaceAll('_',' ')}</span><small>{new Date(item.created_at).toLocaleString()}</small></div>) : <p className="admin-muted">এখনো কোনো কার্যক্রম নেই।</p>}</div>
               )}
             </div>
           ) : mode === 'account' && user ? (
