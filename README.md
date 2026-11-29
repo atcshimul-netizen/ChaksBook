@@ -56,6 +56,21 @@ Set the database host to `127.0.0.1` for a Hostinger-hosted MySQL database. Do n
 
 The `/api/health` endpoint checks whether the database settings exist and whether MySQL responds to a simple query. It returns HTTP 503 until the database credentials are configured and the database is reachable.
 
+## Email delivery
+
+Email delivery uses Nodemailer with the Hostinger Starter Business Email SMTP service. Configure the following only in the Hostinger Node.js app's Environment variables screen:
+
+- `SMTP_HOST=smtp.hostinger.com`
+- `SMTP_PORT=465`
+- `SMTP_USER` — complete mailbox address
+- `SMTP_PASSWORD` — mailbox password
+- `SMTP_SECURE=true`
+- `EMAIL_FROM` — verified sender address, normally the same mailbox
+
+Port 465 uses implicit SSL/TLS. If Hostinger SMTP requires STARTTLS instead, use port 587 and `SMTP_SECURE=false`. The email service enforces TLS 1.2 or newer.
+
+Never commit mailbox credentials to GitHub. `.env` and `.env.*` are ignored by Git, while `.env.example` contains blank placeholders only.
+
 ## Database schema
 
 The first versioned schema migration is stored in `migrations/001_initial_schema.sql`. The application applies it automatically on startup and records the applied version in `schema_migrations`. The migration is designed to be safe to run again: existing tables are preserved.
