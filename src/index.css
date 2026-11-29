@@ -54,3 +54,36 @@ footer span { padding: 0 5px; color: #16834a; }
   .feature { padding: 9px 11px; font-size: 12px; }
   .notice { margin-top: 38px; padding: 16px; }
 }
+
+.auth-shell { width:min(1120px,calc(100% - 40px)); margin:0 auto; padding:64px 0 76px; display:grid; grid-template-columns:minmax(0,1fr) minmax(340px,440px); align-items:center; gap:64px; flex:1; }
+.auth-intro h1 { margin:22px 0 14px; max-width:620px; font-size:clamp(38px,5vw,58px); line-height:1.18; letter-spacing:-1.7px; font-family:'Hind Siliguri',sans-serif; font-weight:700; }
+.auth-intro h1 span { color:#16834a; }
+.auth-intro>p { max-width:520px; margin:0; color:#647268; font-family:'Hind Siliguri',sans-serif; font-size:18px; line-height:1.85; }
+.auth-card { padding:30px; border:1px solid #e3ebe5; border-radius:18px; background:#fff; box-shadow:0 12px 38px #173c2410; }
+.auth-tabs { display:grid; grid-template-columns:1fr 1fr; gap:5px; padding:4px; border-radius:11px; background:#f1f5f2; margin-bottom:25px; }
+.auth-tabs button { border:0; border-radius:8px; padding:10px 8px; background:transparent; color:#69776d; font:600 14px 'Hind Siliguri',sans-serif; cursor:pointer; }
+.auth-tabs button.active { color:#176d40; background:#fff; box-shadow:0 1px 4px #17251d12; }
+.auth-card h2 { margin:0 0 5px; font:700 23px 'Hind Siliguri',sans-serif; color:#17251d; }
+.form-subtitle { margin:0 0 23px; color:#77847a; font:14px 'Hind Siliguri',sans-serif; }
+.field { display:block; margin:0 0 16px; }
+.field>span { display:block; margin:0 0 7px; color:#405247; font:600 13px 'Hind Siliguri',sans-serif; }
+.input-wrap { height:47px; display:flex; align-items:center; gap:10px; padding:0 13px; border:1px solid #dfe7e1; border-radius:10px; color:#849187; background:#fff; }
+.input-wrap:focus-within { border-color:#16834a; box-shadow:0 0 0 3px #16834a15; }
+.input-wrap input { min-width:0; width:100%; height:100%; border:0; outline:0; color:#17251d; background:transparent; font:14px Inter,'Hind Siliguri',sans-serif; }
+.input-wrap input::placeholder { color:#a0aaa3; }
+.primary-button { width:100%; min-height:47px; margin-top:7px; border:0; border-radius:10px; background:#16834a; color:#fff; font:600 15px 'Hind Siliguri',sans-serif; cursor:pointer; transition:background .15s; }
+.primary-button:hover { background:#116c3d; }
+.primary-button:disabled { opacity:.65; cursor:wait; }
+.form-footnote { margin:17px 0 0; color:#87938a; font:12px/1.7 'Hind Siliguri',sans-serif; text-align:center; }
+.error-message,.success-message { padding:10px 12px; border-radius:9px; font:13px/1.65 'Hind Siliguri',sans-serif; }
+.error-message { color:#a52c2c; background:#fff0f0; }
+.success-message { color:#176d40; background:#edf8f0; }
+.auth-result { text-align:center; }
+.auth-result h2 { margin:14px 0 5px; }
+.auth-result>p { color:#6d7b71; font:14px 'Hind Siliguri',sans-serif; }
+.result-icon { width:48px; height:48px; margin:0 auto; display:grid; place-items:center; border-radius:15px; color:#16834a; background:#eaf5ed; }
+.status-panel { display:flex; flex-direction:column; gap:6px; margin:20px 0; padding:15px; border:1px solid #e1eae3; border-radius:12px; background:#f8fbf8; text-align:left; font-family:'Hind Siliguri',sans-serif; }
+.status-panel strong { color:#176d40; font-size:14px; }
+.status-panel span { color:#6d7b71; font-size:13px; line-height:1.7; }
+@media(max-width:800px) { .auth-shell { grid-template-columns:1fr; gap:32px; max-width:480px; padding:48px 0 60px; } .auth-intro h1 { font-size:40px; } .auth-intro>p { font-size:16px; } }
+@media(max-width:480px) { .auth-shell { width:calc(100% - 28px); padding:35px 0 44px; } .auth-card { padding:22px 18px; } .auth-intro h1 { font-size:35px; letter-spacing:-1px; } .topbar-note { font-size:10px; } }
