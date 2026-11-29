@@ -1,0 +1,132 @@
+import { Router } from 'express';
+import { createHash } from 'node:crypto';
+import { getDatabasePool } from '../db.js';
+
+const router = Router();
+const hash = value => createHash('sha256').update(value).digest('hex');
+
+async function requireStaff(req, res, next) {
+  try {
+    const rawSession = req.cookies?.chaksbook_session;
+    if (!rawSession) return res.status(401).json({ error: 'লগইন করুন।' });
+    const [rows] = await getDatabasePool().execute(
+      `SELECT u.id, u.display_name, u.email, u.role, u.account_status
+       FROM user_sessions s JOIN users u ON u.id = s.user_id
+       WHERE s.token_hash = ? AND s.expires_at > UTC_TIMESTAMP()
+         AND u.deleted_at IS NULL AND u.account_status = 'active'
+         AND u.role IN ('admin','moderator')
+       LIMIT 1`,
+      [hash(rawSession)]
+    );
+    if (!rows.length) return res.status(403).json({ error: 'এই অংশটি ব্যবহারের অনুমতি নেই।' });
+    req.staff = rows[0];
+    next();
+  } catch (error) {
+    next(error);
+  }
+}
+
+router.use(requireStaff);
+
+router.get('/overview', async (req, res) => {
+  const pool = getDatabasePool();
+  const [[pendingPosts]] = await pool.query("SELECT COUNT(*) AS total FROM posts WHERE status = 'pending' AND deleted_at IS NULL");
+  const [[pendingMembers]] = await pool.query("SELECT COUNT(*) AS total FROM membership_requests mr JOIN users u ON u.id = mr.user_id WHERE mr.status = 'pending' AND u.email_verified_at IS NOT NULL AND u.deleted_at IS NULL");
+  const [[pendingReports]] = await pool.query("SELECT COUNT(*) AS total FROM reports WHERE status = 'pending'");
+  const [activity] = await pool.query(
+    `SELECT ma.id, ma.action_type, ma.target_type, ma.target_id, ma.details, ma.created_at,
+            u.display_name AS actor_name
+     FROM moderation_actions ma LEFT JOIN users u ON u.id = ma.actor_id
+     ORDER BY ma.created_at DESC LIMIT 8`
+  );
+  return res.json({
+    staff: { id: req.staff.id, displayName: req.staff.display_name, role: req.staff.role },
+    counts: {
+      pendingPosts: Number(pendingPosts.total),
+      pendingMemberships: Number(pendingMembers.total),
+      unresolvedReports: Number(pendingReports.total)
+    },
+    recentActivity: activity
+  });
+});
+
+router.get('/membership-requests', async (_req, res) => {
+  const [rows] = await getDatabasePool().query(
+    `SELECT mr.id AS request_id, mr.created_at AS requested_at,
+            u.id AS user_id, u.display_name, u.email, u.avatar_url, u.email_verified_at
+     FROM membership_requests mr JOIN users u ON u.id = mr.user_id
+     WHERE mr.status = 'pending' AND u.email_verified_at IS NOT NULL
+       AND u.deleted_at IS NULL AND u.account_status = 'pending'
+     ORDER BY mr.created_at ASC LIMIT 100`
+  );
+  return res.json({ requests: rows });
+});
+
+router.post('/membership-requests/:id/decision', async (req, res) => {
+  const requestId = Number(req.params.id);
+  const decision = req.body?.decision;
+  const reason = String(req.body?.reason || '').trim().slice(0, 1000);
+  if (!Number.isSafeInteger(requestId) || requestId < 1 || !['approve','reject'].includes(decision)) {
+    return res.status(400).json({ error: 'অনুরোধটি সঠিক নয়।' });
+  }
+  if (decision === 'reject' && !reason) {
+    return res.status(400).json({ error: 'প্রত্যাখ্যানের কারণ লিখুন।' });
+  }
+
+  const pool = getDatabasePool();
+  const connection = await pool.getConnection();
+  try {
+    await connection.beginTransaction();
+    const [rows] = await connection.execute(
+      `SELECT mr.id, mr.user_id, u.display_name
+       FROM membership_requests mr JOIN users u ON u.id = mr.user_id
+       WHERE mr.id = ? AND mr.status = 'pending'
+         AND u.email_verified_at IS NOT NULL AND u.account_status = 'pending'
+       LIMIT 1 FOR UPDATE`,
+      [requestId]
+    );
+    if (!rows.length) {
+      await connection.rollback();
+      return res.status(404).json({ error: 'অনুমোদনের অপেক্ষায় থাকা অনুরোধটি পাওয়া যায়নি।' });
+    }
+    const target = rows[0];
+    const status = decision === 'approve' ? 'approved' : 'rejected';
+    const accountStatus = decision === 'approve' ? 'active' : 'suspended';
+    await connection.execute(
+      'UPDATE membership_requests SET status = ?, decision_note = ?, reviewed_by = ?, reviewed_at = UTC_TIMESTAMP() WHERE id = ?',
+      [status, reason || null, req.staff.id, requestId]
+    );
+    await connection.execute(
+      'UPDATE users SET account_status = ? WHERE id = ?',
+      [accountStatus, target.user_id]
+    );
+    await connection.execute(
+      'INSERT INTO moderation_actions (actor_id, action_type, target_type, target_id, details) VALUES (?, ?, \'user\', ?, ?)',
+      [req.staff.id, decision === 'approve' ? 'membership_approved' : 'membership_rejected', target.user_id, JSON.stringify({ requestId, reason: reason || null })]
+    );
+    await connection.commit();
+    return res.json({
+      message: decision === 'approve' ? 'সদস্যপদ অনুমোদন করা হয়েছে।' : 'সদস্যপদের আবেদন প্রত্যাখ্যান করা হয়েছে।',
+      requestId,
+      userId: target.user_id,
+      accountStatus
+    });
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
+});
+
+router.get('/activity', async (_req, res) => {
+  const [rows] = await getDatabasePool().query(
+    `SELECT ma.id, ma.action_type, ma.target_type, ma.target_id, ma.details, ma.created_at,
+            u.display_name AS actor_name
+     FROM moderation_actions ma LEFT JOIN users u ON u.id = ma.actor_id
+     ORDER BY ma.created_at DESC LIMIT 100`
+  );
+  return res.json({ activity: rows });
+});
+
+export default router;
