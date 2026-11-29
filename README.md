@@ -56,6 +56,14 @@ Set the database host to `127.0.0.1` for a Hostinger-hosted MySQL database. Do n
 
 The `/api/health` endpoint checks whether the database settings exist and whether MySQL responds to a simple query. It returns HTTP 503 until the database credentials are configured and the database is reachable.
 
+## Database schema
+
+The first versioned schema migration is stored in `migrations/001_initial_schema.sql`. The application applies it automatically on startup and records the applied version in `schema_migrations`. The migration is designed to be safe to run again: existing tables are preserved.
+
+The initial schema covers member accounts and identity providers, membership requests, posts and revisions, image attachments, threaded comments, six reaction types, notifications, reports, moderation activity, group settings and rules, saved posts, per-post notification preferences, login events, verification/reset tokens, and bans.
+
+The schema is only the data foundation. User-facing registration, login, moderation and community APIs are implemented in subsequent stages.
+
 ## Current scope
 
 This is the initial application foundation, not a finished community platform. The current work establishes the deployment runtime and database connection layer. A session secret will be added to the hosting environment when session-based authentication is implemented. Authentication, database schema/migrations, media storage, moderation, posts, comments, reactions, notifications and dashboard features still need to be implemented and tested.
