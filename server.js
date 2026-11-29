@@ -1,4 +1,6 @@
 import express from 'express';
+import cookieParser from 'cookie-parser';
+import authRoutes from './routes/auth.js';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { getDatabasePool, isDatabaseConfigured } from './db.js';
@@ -12,7 +14,10 @@ const distPath = path.join(__dirname, 'dist');
 const port = Number(process.env.PORT) || 3000;
 
 app.disable('x-powered-by');
+app.set('trust proxy', 1);
 app.use(express.json({ limit: '1mb' }));
+app.use(cookieParser());
+app.use('/api/auth', authRoutes);
 
 app.get('/api/health', async (_req, res) => {
   const base = {
