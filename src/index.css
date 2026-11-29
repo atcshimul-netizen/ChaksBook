@@ -87,3 +87,8 @@ footer span { padding: 0 5px; color: #16834a; }
 .status-panel span { color:#6d7b71; font-size:13px; line-height:1.7; }
 @media(max-width:800px) { .auth-shell { grid-template-columns:1fr; gap:32px; max-width:480px; padding:48px 0 60px; } .auth-intro h1 { font-size:40px; } .auth-intro>p { font-size:16px; } }
 @media(max-width:480px) { .auth-shell { width:calc(100% - 28px); padding:35px 0 44px; } .auth-card { padding:22px 18px; } .auth-intro h1 { font-size:35px; letter-spacing:-1px; } .topbar-note { font-size:10px; } }
+
+
+.auth-shell:has(.admin-dashboard) { grid-template-columns:1fr; max-width:1000px; padding-top:38px; }
+.auth-shell:has(.admin-dashboard) .auth-intro { display:none; }
+.auth-shell:has(.admin-dashboard) .auth-card { width:100%; padding:28px; }
