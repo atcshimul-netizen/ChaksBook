@@ -2,6 +2,7 @@ import express from 'express';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { getDatabasePool, isDatabaseConfigured } from './db.js';
+import { runMigrations } from './migrate.js';
 
 const app = express();
 const __filename = fileURLToPath(import.meta.url);
@@ -19,27 +20,23 @@ app.get('/api/health', async (_req, res) => {
   };
 
   if (!isDatabaseConfigured()) {
-    return res.status(503).json({
-      ...base,
-      status: 'not_ready',
-      database: 'not_configured'
-    });
+    return res.status(503).json({ ...base, status: 'not_ready', database: 'not_configured' });
   }
 
   try {
     await getDatabasePool().query('SELECT 1');
+    const [rows] = await getDatabasePool().execute(
+      'SELECT version FROM schema_migrations ORDER BY applied_at DESC LIMIT 1'
+    );
     return res.status(200).json({
       ...base,
       status: 'ok',
-      database: 'connected'
+      database: 'connected',
+      schema: rows[0]?.version ?? 'not_migrated'
     });
   } catch (error) {
-    console.error('Database health check failed:', error.message);
-    return res.status(503).json({
-      ...base,
-      status: 'not_ready',
-      database: 'connection_failed'
-    });
+    console.error('Health check failed:', error.message);
+    return res.status(503).json({ ...base, status: 'not_ready', database: 'connection_failed' });
   }
 });
 
@@ -49,6 +46,19 @@ app.get('*', (_req, res) => {
   res.sendFile(path.join(distPath, 'index.html'));
 });
 
-app.listen(port, '0.0.0.0', () => {
-  console.log(`ChaksBook server listening on port ${port}`);
-});
+async function start() {
+  try {
+    const migration = await runMigrations();
+    console.log(migration.applied
+      ? `Database migration applied: ${migration.version}`
+      : `Database schema already current: ${migration.version}`);
+    app.listen(port, '0.0.0.0', () => {
+      console.log(`ChaksBook server listening on port ${port}`);
+    });
+  } catch (error) {
+    console.error('ChaksBook startup failed during database migration:', error);
+    process.exit(1);
+  }
+}
+
+start();
