@@ -17,6 +17,15 @@ type User = {
 const API = '/api/auth';
 
 export default function App() {
+  const [language, setLanguage] = useState<'bn' | 'en'>(() => {
+    try { return localStorage.getItem('chaksbook-language') === 'en' ? 'en' : 'bn'; }
+    catch { return 'bn'; }
+  });
+  function changeLanguage(next: 'bn' | 'en') {
+    setLanguage(next);
+    try { localStorage.setItem('chaksbook-language', next); } catch { /* storage may be unavailable */ }
+    document.documentElement.lang = next;
+  }
   const [mode, setMode] = useState<'login' | 'register' | 'verify' | 'account' | 'dashboard'>('login');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -174,7 +183,7 @@ export default function App() {
           <span className="brand-mark"><Coffee size={21} strokeWidth={2.4} /></span>
           <span>ChaksBook</span>
         </a>
-        <span className="topbar-note">চা-খোর কল্যাণ সমিতি</span>
+        <div className="header-tools"><span className="topbar-note">{language === 'bn' ? 'চা-খোর কল্যাণ সমিতি' : 'Chakosh Community'}</span><div className="language-switch" aria-label="Language"><button type="button" className={language === 'bn' ? 'active' : ''} onClick={() => changeLanguage('bn')}>বাংলা</button><button type="button" className={language === 'en' ? 'active' : ''} onClick={() => changeLanguage('en')}>English</button></div></div>
       </header>
 
       <section className="auth-shell">
