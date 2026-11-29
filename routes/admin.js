@@ -91,7 +91,7 @@ router.post('/membership-requests/:id/decision', async (req, res) => {
     }
     const target = rows[0];
     const status = decision === 'approve' ? 'approved' : 'rejected';
-    const accountStatus = decision === 'approve' ? 'active' : 'suspended';
+    const accountStatus = decision === 'approve' ? 'active' : 'pending';
     await connection.execute(
       'UPDATE membership_requests SET status = ?, decision_note = ?, reviewed_by = ?, reviewed_at = UTC_TIMESTAMP() WHERE id = ?',
       [status, reason || null, req.staff.id, requestId]
