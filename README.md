@@ -56,6 +56,19 @@ Set the database host to `127.0.0.1` for a Hostinger-hosted MySQL database. Do n
 
 The `/api/health` endpoint checks whether the database settings exist and whether MySQL responds to a simple query. It returns HTTP 503 until the database credentials are configured and the database is reachable.
 
+## Authentication foundation (initial release)
+
+The current authentication milestone includes email/password registration, hashed passwords (bcrypt), email verification tokens stored as SHA-256 hashes with a 24-hour expiry, database-backed opaque sessions in HttpOnly/Secure/SameSite=Lax cookies, login/logout/current-user endpoints, login event recording, and rate limits on registration, verification and login.
+
+API endpoints:
+- `POST /api/auth/register`
+- `POST /api/auth/verify-email`
+- `POST /api/auth/login`
+- `POST /api/auth/logout`
+- `GET /api/auth/me`
+
+Registration creates a pending membership request. Email verification does not itself approve membership. Administrative approval workflows, password reset, resend-verification, Facebook Login/account linking, and full member/moderator/admin dashboards remain future work. Do not treat this starter authentication milestone as a completed security audit.
+
 ## Email delivery
 
 Email delivery uses Nodemailer with the Hostinger Starter Business Email SMTP service. Configure the following only in the Hostinger Node.js app's Environment variables screen:
