@@ -55,9 +55,11 @@ app.get('*', (_req, res) => {
 async function start() {
   try {
     const migration = await runMigrations();
-    console.log(migration.applied
-      ? `Database migration applied: ${migration.version}`
-      : `Database schema already current: ${migration.version}`);
+    for (const item of migration) {
+      console.log(item.applied
+        ? `Database migration applied: ${item.version}`
+        : `Database schema already current: ${item.version}`);
+    }
     if (isEmailConfigured()) {
       try {
         await verifyEmailTransport();
