@@ -51,10 +51,9 @@ Configure these environment variables in hPanel. Do not upload a real `.env` fil
 - `DB_NAME=u200801427_chaksbook`
 - `DB_USER=u200801427_chaksbook`
 - `DB_PASSWORD` — the password generated in Hostinger
-- `SESSION_SECRET` — a long, random secret; required when session authentication is implemented
 
 The `/api/health` endpoint checks whether the database settings exist and whether MySQL responds to a simple query. It returns HTTP 503 until the database credentials are configured and the database is reachable.
 
 ## Current scope
 
-This is the initial application foundation, not a finished community platform. The current work establishes the deployment runtime and database connection layer. Authentication, database schema/migrations, media storage, moderation, posts, comments, reactions, notifications and dashboard features still need to be implemented and tested.
+This is the initial application foundation, not a finished community platform. The current work establishes the deployment runtime and database connection layer. A session secret will be added to the hosting environment when session-based authentication is implemented. Authentication, database schema/migrations, media storage, moderation, posts, comments, reactions, notifications and dashboard features still need to be implemented and tested.
