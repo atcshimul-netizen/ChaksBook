@@ -219,3 +219,8 @@ footer span { padding: 0 5px; color: #16834a; }
 .composer-footer { display:flex; align-items:center; justify-content:flex-end; gap:8px; margin-top:10px; }
 .composer-footer small { margin-right:auto; color:#89968c; font-size:11px; }
 .composer-hint { display:block; margin-top:9px; color:#89968c; font:11px 'Hind Siliguri',sans-serif; }
+
+.pending-post-row { padding:14px 0; border-top:1px solid #edf1ed; }
+.pending-post-row p { margin:8px 0; white-space:pre-wrap; overflow-wrap:anywhere; color:#34473a; font:14px/1.7 'Hind Siliguri',sans-serif; }
+.pending-post-row>small { color:#8b978e; font-size:11px; }
+.pending-post-row .request-actions { margin-top:10px; }
