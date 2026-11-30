@@ -350,3 +350,6 @@ footer span { padding: 0 5px; color: #16834a; }
  .admin-stat { min-height:auto; }
  .admin-panel { margin:0 12px 14px; padding:15px; }
 }
+
+.profile-cover-image { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+.profile-avatar { z-index:1; }
