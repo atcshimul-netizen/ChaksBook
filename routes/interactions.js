@@ -1,0 +1,130 @@
+import { Router } from 'express';
+import { createHash } from 'node:crypto';
+import { getDatabasePool } from '../db.js';
+
+const router = Router();
+const hash = value => createHash('sha256').update(value).digest('hex');
+const allowedReactions = new Set(['like','love','haha','wow','sad','angry']);
+
+async function currentUser(req) {
+  const raw = req.cookies?.chaksbook_session;
+  if (!raw) return null;
+  const [rows] = await getDatabasePool().execute(
+    `SELECT u.id, u.display_name, u.account_status
+     FROM user_sessions s JOIN users u ON u.id=s.user_id
+     WHERE s.token_hash=? AND s.expires_at>UTC_TIMESTAMP()
+       AND u.deleted_at IS NULL AND u.account_status='active' LIMIT 1`,
+    [hash(raw)]
+  );
+  return rows[0] || null;
+}
+
+router.post('/posts/:postId/reaction', async (req,res) => {
+  const user = await currentUser(req);
+  if (!user) return res.status(401).json({error:'রিঅ্যাকশন দিতে অনুমোদিত সদস্য হিসেবে লগইন করুন।'});
+  const postId = Number(req.params.postId);
+  const reaction = req.body?.reaction == null ? null : String(req.body.reaction);
+  if (!Number.isSafeInteger(postId) || postId < 1 || (reaction && !allowedReactions.has(reaction))) {
+    return res.status(400).json({error:'রিঅ্যাকশনটি সঠিক নয়।'});
+  }
+  const pool=getDatabasePool();
+  const [posts]=await pool.execute("SELECT id,author_id FROM posts WHERE id=? AND status='published' AND deleted_at IS NULL LIMIT 1",[postId]);
+  if(!posts.length) return res.status(404).json({error:'পোস্টটি পাওয়া যায়নি।'});
+  if(reaction) {
+    const [existing]=await pool.execute('SELECT reaction FROM post_reactions WHERE post_id=? AND user_id=? LIMIT 1',[postId,user.id]);
+    await pool.execute(
+      'INSERT INTO post_reactions (post_id,user_id,reaction) VALUES (?,?,?) ON DUPLICATE KEY UPDATE reaction=VALUES(reaction)',
+      [postId,user.id,reaction]
+    );
+    if(!existing.length && posts[0].author_id!==user.id) {
+      await pool.execute(
+        "INSERT INTO notifications (recipient_id,actor_id,type,entity_type,entity_id,message) VALUES (?,?,'reaction','post',?,?)",
+        [posts[0].author_id,user.id,postId,user.display_name+' আপনার পোস্টে রিঅ্যাকশন দিয়েছেন।']
+      );
+    }
+  } else {
+    await pool.execute('DELETE FROM post_reactions WHERE post_id=? AND user_id=?',[postId,user.id]);
+  }
+  const [[count]] = await pool.execute('SELECT COUNT(*) AS total FROM post_reactions WHERE post_id=?',[postId]);
+  const [[mine]] = await pool.execute('SELECT reaction FROM post_reactions WHERE post_id=? AND user_id=? LIMIT 1',[postId,user.id]);
+  return res.json({reaction:mine?.reaction || null,reactionCount:Number(count.total)});
+});
+
+router.get('/posts/:postId/comments', async (req,res) => {
+  const postId=Number(req.params.postId);
+  if(!Number.isSafeInteger(postId)||postId<1) return res.status(400).json({error:'পোস্টটি সঠিক নয়।'});
+  const [posts]=await getDatabasePool().execute("SELECT id FROM posts WHERE id=? AND status='published' AND deleted_at IS NULL LIMIT 1",[postId]);
+  if(!posts.length) return res.status(404).json({error:'পোস্টটি পাওয়া যায়নি।'});
+  const user=await currentUser(req);
+  const [rows]=await getDatabasePool().execute(
+    `SELECT c.id,c.post_id,c.parent_id,c.body,c.created_at,c.edited_at,
+            u.id AS author_id,u.username,u.display_name,u.avatar_url,
+            (SELECT COUNT(*) FROM comment_reactions cr WHERE cr.comment_id=c.id) AS reaction_count,
+            (SELECT reaction FROM comment_reactions cr WHERE cr.comment_id=c.id AND cr.user_id=? LIMIT 1) AS my_reaction
+     FROM comments c JOIN users u ON u.id=c.author_id
+     WHERE c.post_id=? AND c.status='published'
+     ORDER BY c.created_at ASC,c.id ASC`,
+    [user?.id || 0,postId]
+  );
+  return res.json({comments:rows.map(c=>({
+    id:c.id,parentId:c.parent_id,body:c.body,createdAt:c.created_at,edited:Boolean(c.edited_at),
+    author:{id:c.author_id,username:c.username,name:c.display_name,avatarUrl:c.avatar_url},
+    reactionCount:Number(c.reaction_count),myReaction:c.my_reaction || null
+  }))});
+});
+
+router.post('/posts/:postId/comments', async (req,res) => {
+  const user=await currentUser(req);
+  if(!user) return res.status(401).json({error:'মন্তব্য করতে অনুমোদিত সদস্য হিসেবে লগইন করুন।'});
+  const postId=Number(req.params.postId);
+  const body=String(req.body?.body || '').trim();
+  const parentId=req.body?.parentId == null ? null : Number(req.body.parentId);
+  if(!Number.isSafeInteger(postId)||postId<1||!body||body.length>5000) return res.status(400).json({error:'মন্তব্য ১ থেকে ৫,০০০ অক্ষরের মধ্যে লিখুন।'});
+  const pool=getDatabasePool();
+  const [posts]=await pool.execute("SELECT id,author_id,comments_locked FROM posts WHERE id=? AND status='published' AND deleted_at IS NULL LIMIT 1",[postId]);
+  if(!posts.length) return res.status(404).json({error:'পোস্টটি পাওয়া যায়নি।'});
+  if(posts[0].comments_locked) return res.status(403).json({error:'এই পোস্টে মন্তব্য বন্ধ রাখা হয়েছে।'});
+  let recipientId=posts[0].author_id;
+  let type='comment';
+  if(parentId!==null) {
+    if(!Number.isSafeInteger(parentId)||parentId<1) return res.status(400).json({error:'রিপ্লাইয়ের তথ্য সঠিক নয়।'});
+    const [parents]=await pool.execute("SELECT id,author_id FROM comments WHERE id=? AND post_id=? AND status='published' LIMIT 1",[parentId,postId]);
+    if(!parents.length) return res.status(404).json({error:'যে মন্তব্যে রিপ্লাই দিচ্ছেন সেটি পাওয়া যায়নি।'});
+    recipientId=parents[0].author_id;
+    type='reply';
+  }
+  const [result]=await pool.execute(
+    'INSERT INTO comments (post_id,author_id,parent_id,body,status) VALUES (?,?,?,?\'published\')',
+    [postId,user.id,parentId,body]
+  );
+  if(recipientId!==user.id) {
+    await pool.execute(
+      'INSERT INTO notifications (recipient_id,actor_id,type,entity_type,entity_id,message) VALUES (?,?,?,?,?,?)',
+      [recipientId,user.id,type,'comment',result.insertId,user.display_name+(type==='reply'?' আপনার মন্তব্যে রিপ্লাই দিয়েছেন।':' আপনার পোস্টে মন্তব্য করেছেন।')]
+    );
+  }
+  const [created]=await pool.execute(
+    `SELECT c.id,c.parent_id,c.body,c.created_at,u.id AS author_id,u.username,u.display_name,u.avatar_url
+     FROM comments c JOIN users u ON u.id=c.author_id WHERE c.id=? LIMIT 1`,
+    [result.insertId]
+  );
+  const c=created[0];
+  return res.status(201).json({comment:{id:c.id,parentId:c.parent_id,body:c.body,createdAt:c.created_at,edited:false,author:{id:c.author_id,username:c.username,name:c.display_name,avatarUrl:c.avatar_url},reactionCount:0,myReaction:null}});
+});
+
+router.post('/comments/:commentId/reaction', async (req,res) => {
+  const user=await currentUser(req);
+  if(!user) return res.status(401).json({error:'রিঅ্যাকশন দিতে লগইন করুন।'});
+  const commentId=Number(req.params.commentId);
+  const reaction=req.body?.reaction==null?null:String(req.body.reaction);
+  if(!Number.isSafeInteger(commentId)||commentId<1||(reaction&&!allowedReactions.has(reaction))) return res.status(400).json({error:'রিঅ্যাকশনটি সঠিক নয়।'});
+  const [comments]=await getDatabasePool().execute("SELECT id FROM comments WHERE id=? AND status='published' LIMIT 1",[commentId]);
+  if(!comments.length) return res.status(404).json({error:'মন্তব্যটি পাওয়া যায়নি।'});
+  if(reaction) await getDatabasePool().execute('INSERT INTO comment_reactions (comment_id,user_id,reaction) VALUES (?,?,?) ON DUPLICATE KEY UPDATE reaction=VALUES(reaction)',[commentId,user.id,reaction]);
+  else await getDatabasePool().execute('DELETE FROM comment_reactions WHERE comment_id=? AND user_id=?',[commentId,user.id]);
+  const [[count]]=await getDatabasePool().execute('SELECT COUNT(*) AS total FROM comment_reactions WHERE comment_id=?',[commentId]);
+  const [[mine]]=await getDatabasePool().execute('SELECT reaction FROM comment_reactions WHERE comment_id=? AND user_id=? LIMIT 1',[commentId,user.id]);
+  return res.json({reaction:mine?.reaction||null,reactionCount:Number(count.total)});
+});
+
+export default router;
