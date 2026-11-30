@@ -1,0 +1,53 @@
+import { Router } from 'express';
+import { getDatabasePool } from '../db.js';
+
+const router = Router();
+
+router.get('/', async (req, res) => {
+  const pool = getDatabasePool();
+  const sort = req.query.sort === 'newest' ? 'newest' : 'relevant';
+  const order = sort === 'newest'
+    ? 'p.is_pinned DESC, p.published_at DESC, p.id DESC'
+    : 'p.is_pinned DESC, p.is_featured DESC, p.published_at DESC, p.id DESC';
+  const [posts] = await pool.query(
+    `SELECT p.id, p.body, p.is_pinned, p.is_featured, p.is_announcement,
+            p.comments_locked, p.published_at, p.created_at,
+            u.id AS author_id, u.display_name AS author_name, u.avatar_url AS author_avatar,
+            (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id AND c.status = 'published') AS comment_count,
+            (SELECT COUNT(*) FROM post_reactions pr WHERE pr.post_id = p.id) AS reaction_count
+     FROM posts p JOIN users u ON u.id = p.author_id
+     WHERE p.status = 'published' AND p.deleted_at IS NULL AND u.deleted_at IS NULL
+     ORDER BY ${order} LIMIT 30`
+  );
+  const ids = posts.map(p => p.id);
+  let attachments = [];
+  if (ids.length) {
+    const placeholders = ids.map(() => '?').join(',');
+    const [rows] = await pool.query(
+      `SELECT post_id, media_url, sort_order FROM post_attachments
+       WHERE post_id IN (${placeholders}) ORDER BY sort_order ASC`, ids
+    );
+    attachments = rows;
+  }
+  const [memberCount] = await pool.query(
+    "SELECT COUNT(*) AS total FROM users WHERE account_status = 'active' AND deleted_at IS NULL"
+  );
+  const byPost = new Map();
+  for (const item of attachments) {
+    if (!byPost.has(item.post_id)) byPost.set(item.post_id, []);
+    byPost.get(item.post_id).push(item.media_url);
+  }
+  return res.json({
+    posts: posts.map(p => ({
+      id: p.id, body: p.body, isPinned: Boolean(p.is_pinned),
+      isFeatured: Boolean(p.is_featured), isAnnouncement: Boolean(p.is_announcement),
+      commentsLocked: Boolean(p.comments_locked), publishedAt: p.published_at,
+      author: { id: p.author_id, name: p.author_name, avatarUrl: p.author_avatar },
+      commentCount: Number(p.comment_count), reactionCount: Number(p.reaction_count),
+      photos: byPost.get(p.id) || []
+    })),
+    memberCount: Number(memberCount[0].total)
+  });
+});
+
+export default router;
