@@ -7,9 +7,12 @@ type FeedPost = { id:number; body:string|null; isPinned:boolean; isFeatured:bool
 type PendingPost = { id:number; body:string; created_at:string; author_name:string };
 type MembershipRequest = { request_id: number; user_id: number; display_name: string; email: string; requested_at: string };
 
+type MemberProfile = { id:number; username:string; display_name:string; avatar_url:string|null; cover_url:string|null; bio:string|null; location:string|null; website:string|null; role:string; created_at?:string };
+type ProfilePost = { id:number; body:string|null; published_at:string };
 type User = {
   id: number;
   displayName: string;
+  username: string;
   email: string;
   accountStatus: 'pending' | 'active' | 'suspended' | 'banned';
   role: 'member' | 'moderator' | 'admin';
@@ -28,12 +31,13 @@ export default function App() {
     try { localStorage.setItem('chaksbook-language', next); } catch { /* storage may be unavailable */ }
     document.documentElement.lang = next;
   }
-  const [mode, setMode] = useState<'home' | 'login' | 'register' | 'verify' | 'account' | 'dashboard'>(() => {
+  const [mode, setMode] = useState<'home' | 'login' | 'register' | 'verify' | 'account' | 'profile' | 'dashboard'>(() => {
     const path = window.location.pathname;
     if (path === '/login') return 'login';
     if (path === '/join') return 'register';
     if (path === '/dashboard') return 'dashboard';
     if (path === '/account') return 'account';
+    if (path.startsWith('/u/')) return 'profile';
     if (path === '/verify-email') return 'verify';
     return 'home';
   });
@@ -45,6 +49,12 @@ export default function App() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [user, setUser] = useState<User | null>(null);
+  const [profileUsername, setProfileUsername] = useState(() => window.location.pathname.startsWith('/u/') ? decodeURIComponent(window.location.pathname.slice(3)) : '');
+  const [profile, setProfile] = useState<MemberProfile | null>(null);
+  const [profilePosts, setProfilePosts] = useState<ProfilePost[]>([]);
+  const [profileEditing, setProfileEditing] = useState(false);
+  const [profileSaving, setProfileSaving] = useState(false);
+  const [profileForm, setProfileForm] = useState({ username:'', displayName:'', bio:'', location:'', website:'', avatarUrl:'', coverUrl:'' });
   const [adminTab, setAdminTab] = useState<'overview' | 'posts' | 'members' | 'activity'>('overview');
   const [overview, setOverview] = useState<AdminOverview | null>(null);
   const [requests, setRequests] = useState<MembershipRequest[]>([]);
@@ -63,7 +73,7 @@ export default function App() {
 
   const pathForMode = (next: typeof mode) => ({
     home: '/', login: '/login', register: '/join', verify: '/verify-email',
-    account: '/account', dashboard: '/dashboard'
+    account: '/account', profile: profileUsername ? '/u/' + encodeURIComponent(profileUsername) : '/account', dashboard: '/dashboard'
   })[next];
 
   useEffect(() => {
@@ -73,8 +83,10 @@ export default function App() {
         : path === '/join' ? 'register'
         : path === '/dashboard' ? 'dashboard'
         : path === '/account' ? 'account'
+        : path.startsWith('/u/') ? 'profile'
         : path === '/verify-email' ? 'verify' : 'home';
       skipNextHistoryPush.current = true;
+      if (path.startsWith('/u/')) setProfileUsername(decodeURIComponent(path.slice(3)));
       setMode(next);
       setError('');
       setMessage('');
@@ -120,9 +132,45 @@ export default function App() {
         if (!response.ok) return;
         const data = await response.json();
         setUser(data.user);
+        if (window.location.pathname === '/account') { setProfileUsername(data.user.username); setMode('profile'); }
       })
       .catch(() => undefined);
   }, []);
+
+
+  useEffect(() => {
+    if (mode !== 'profile') return;
+    let cancelled = false;
+    const own = Boolean(user && (!profileUsername || profileUsername.toLowerCase() === user.username.toLowerCase()));
+    const url = own ? '/api/profile/me' : '/api/profile/' + encodeURIComponent(profileUsername);
+    fetch(url, { credentials: 'include' }).then(async response => {
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Profile could not be loaded.');
+      if (cancelled) return;
+      const p = data.profile;
+      setProfile(p);
+      setProfilePosts(data.posts || []);
+      setProfileUsername(p.username);
+      setProfileForm({ username:p.username, displayName:p.display_name, bio:p.bio || '', location:p.location || '', website:p.website || '', avatarUrl:p.avatar_url || '', coverUrl:p.cover_url || '' });
+    }).catch(err => { if (!cancelled) setError(err instanceof Error ? err.message : 'Profile could not be loaded.'); });
+    return () => { cancelled = true; };
+  }, [mode, profileUsername, user && user.id]);
+
+  async function saveProfile(event: FormEvent) {
+    event.preventDefault();
+    setProfileSaving(true); setError(''); setMessage('');
+    try {
+      const response = await fetch('/api/profile/me', { method:'PATCH', credentials:'include', headers:{'Content-Type':'application/json'}, body:JSON.stringify(profileForm) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Profile could not be saved.');
+      setProfile(data.profile);
+      setProfileUsername(data.profile.username);
+      setProfileEditing(false);
+      setMessage(data.message);
+      setUser(current => current ? { ...current, displayName:data.profile.display_name, username:data.profile.username } : current);
+    } catch(err) { setError(err instanceof Error ? err.message : 'Profile could not be saved.'); }
+    finally { setProfileSaving(false); }
+  }
 
   useEffect(() => {
     if (mode !== 'dashboard') return;
@@ -311,7 +359,7 @@ export default function App() {
                 <div className="group-identity">
                   <div className="group-avatar"><Coffee size={30}/></div>
                   <div className="group-title"><h1>চা-খোর কল্যাণ সমিতি (চাকস)</h1><p>{language === 'bn' ? 'চা-খোরদের নিজস্ব অনলাইন কমিউনিটি' : 'The online community for tea lovers'}</p><small><Users size={14}/> {memberCount.toLocaleString()} {language === 'bn' ? 'জন সদস্য' : 'members'} · {language === 'bn' ? 'পাবলিক গ্রুপ' : 'Public group'}</small>{user && (user.role === 'admin' || user.role === 'moderator') && <button className="group-dashboard-button" onClick={() => { setMode('dashboard'); setAdminTab('overview'); setMessage(''); }}>{language === 'bn' ? 'ড্যাশবোর্ড' : 'Dashboard'}</button>}</div>
-                  <div className="group-actions">{user ? <><button className="join-button" onClick={() => setMode('account')}>{language === 'bn' ? 'আপনার অ্যাকাউন্ট' : 'Your Account'}</button><button className="login-link" onClick={logout}>{language === 'bn' ? 'লগআউট' : 'Log Out'}</button></> : <><button className="join-button" onClick={() => setMode('register')}>{language === 'bn' ? 'যোগ দিন' : 'Join Group'}</button><button className="login-link" onClick={() => setMode('login')}>{language === 'bn' ? 'লগইন' : 'Log In'}</button></>}</div>
+                  <div className="group-actions">{user ? <><button className="join-button" onClick={() => { setProfileUsername(user?.username || ''); setMode('profile'); }}>{language === 'bn' ? 'আপনার অ্যাকাউন্ট' : 'Your Account'}</button><button className="login-link" onClick={logout}>{language === 'bn' ? 'লগআউট' : 'Log Out'}</button></> : <><button className="join-button" onClick={() => setMode('register')}>{language === 'bn' ? 'যোগ দিন' : 'Join Group'}</button><button className="login-link" onClick={() => setMode('login')}>{language === 'bn' ? 'লগইন' : 'Log In'}</button></>}</div>
                 </div>
                 <nav className="group-nav"><button className="active">{language === 'bn' ? 'আলোচনা' : 'Discussion'}</button><button disabled>{language === 'bn' ? 'সদস্য' : 'Members'}</button><button disabled>{language === 'bn' ? 'মিডিয়া' : 'Media'}</button><button disabled>{language === 'bn' ? 'সম্পর্কে' : 'About'}</button></nav>
               </section>
@@ -345,6 +393,30 @@ export default function App() {
               {message && <p className="success-message">{message}</p>}
               {error && <p className="error-message">{error}</p>}
               <button className="primary-button" onClick={() => { setMode('login'); setError(''); setMessage(''); window.history.replaceState({}, '', '/'); }}>{language === 'bn' ? 'লগইন পেজে যান' : 'Go to Login'}</button>
+            </div>
+
+          ) : mode === 'profile' && profile ? (
+            <div className="member-profile">
+              <div className="profile-cover" style={profile.cover_url ? { backgroundImage: 'linear-gradient(180deg,transparent,#0005),url(' + profile.cover_url + ')' } : undefined}>
+                {!profile.cover_url && <span>CHAKSBOOK</span>}
+                <div className="profile-avatar">{profile.avatar_url ? <img src={profile.avatar_url} alt="" /> : profile.display_name.slice(0,1)}</div>
+              </div>
+              <div className="profile-heading"><div><h1>{profile.display_name}</h1><p>@{profile.username}</p>{profile.bio && <div className="profile-bio">{profile.bio}</div>}<div className="profile-details">{profile.location && <span>📍 {profile.location}</span>}{profile.website && <a href={profile.website} target="_blank" rel="noreferrer">{profile.website}</a>}</div></div>
+                {user && user.id === profile.id && <button className="join-button" onClick={() => setProfileEditing(v => !v)}>{profileEditing ? 'Cancel editing' : 'Edit profile'}</button>}
+              </div>
+              {profileEditing && user && user.id === profile.id && <form className="profile-edit-form" onSubmit={saveProfile}>
+                <h3>Edit profile</h3>
+                <label>Username<input value={profileForm.username} onChange={e=>setProfileForm(v=>({...v,username:e.target.value}))} minLength={3} maxLength={30} pattern="[A-Za-z0-9_]+" required/><small>Unique link: chaksbook.nisorgo.com/u/{profileForm.username || 'username'}</small></label>
+                <label>Name<input value={profileForm.displayName} onChange={e=>setProfileForm(v=>({...v,displayName:e.target.value}))} minLength={2} maxLength={80} required/></label>
+                <label>Bio<textarea value={profileForm.bio} onChange={e=>setProfileForm(v=>({...v,bio:e.target.value}))} maxLength={500}/></label>
+                <label>Profile photo URL<input type="url" value={profileForm.avatarUrl} onChange={e=>setProfileForm(v=>({...v,avatarUrl:e.target.value}))} placeholder="https://…"/></label>
+                <label>Cover photo URL<input type="url" value={profileForm.coverUrl} onChange={e=>setProfileForm(v=>({...v,coverUrl:e.target.value}))} placeholder="https://…"/></label>
+                <label>Location<input value={profileForm.location} onChange={e=>setProfileForm(v=>({...v,location:e.target.value}))} maxLength={120}/></label>
+                <label>Website<input type="url" value={profileForm.website} onChange={e=>setProfileForm(v=>({...v,website:e.target.value}))} placeholder="https://…"/></label>
+                <div className="profile-form-actions"><button type="button" className="login-link" onClick={()=>setProfileEditing(false)}>Cancel</button><button className="join-button" type="submit" disabled={profileSaving}>{profileSaving ? 'Saving…' : 'Save changes'}</button></div>
+              </form>}
+              {message && <p className="success-message">{message}</p>}{error && <p className="error-message">{error}</p>}
+              <div className="profile-posts"><h2>Posts</h2>{profilePosts.length ? profilePosts.map(post=><article className="post-card" key={post.id}>{post.body && <p className="post-body">{post.body}</p>}<small>{new Date(post.published_at).toLocaleString()}</small></article>) : <p className="admin-muted">No published posts yet.</p>}</div>
             </div>
           ) : mode === 'dashboard' && user && (user.role === 'admin' || user.role === 'moderator') ? (
             <div className="admin-dashboard">
