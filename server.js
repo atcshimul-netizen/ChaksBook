@@ -7,6 +7,7 @@ import feedRoutes from './routes/feed.js';
 import postRoutes from './routes/posts.js';
 import profileRoutes from './routes/profile.js';
 import interactionRoutes from './routes/interactions.js';
+import notificationRoutes from './routes/notifications.js';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { getDatabasePool, isDatabaseConfigured } from './db.js';
@@ -30,6 +31,7 @@ app.use('/api/feed', feedRoutes);
 app.use('/api/posts', postRoutes);
 app.use('/api/profile', profileRoutes);
 app.use('/api', interactionRoutes);
+app.use('/api/notifications', notificationRoutes);
 
 app.get('/api/health', async (_req, res) => {
   const base = {
