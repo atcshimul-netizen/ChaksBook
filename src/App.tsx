@@ -75,6 +75,7 @@ export default function App() {
   const [commentBusy, setCommentBusy] = useState(false);
   const [replyTo, setReplyTo] = useState<CommentItem | null>(null);
   const [reactionMenu, setReactionMenu] = useState<number | null>(null);
+  const [commentReactionMenu, setCommentReactionMenu] = useState<number | null>(null);
 
   const verificationToken = new URLSearchParams(window.location.search).get('token');
 
@@ -281,6 +282,11 @@ export default function App() {
     setReactionMenu(null);
     try { const response=await fetch('/api/posts/'+postId+'/reaction',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({reaction})}); const data=await response.json(); if(!response.ok) throw new Error(data.error||'Reaction failed.'); setFeedPosts(rows=>rows.map(p=>p.id===postId?{...p,myReaction:data.reaction,reactionCount:data.reactionCount}:p)); } catch(err) { setError(err instanceof Error?err.message:'Reaction failed.'); }
   }
+  async function chooseCommentReaction(commentId:number,reaction:string|null) {
+    if(!user||user.accountStatus!=='active'){setMode('login');return;}
+    setCommentReactionMenu(null);
+    try { const response=await fetch('/api/comments/'+commentId+'/reaction',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({reaction})}); const data=await response.json(); if(!response.ok) throw new Error(data.error||'Reaction failed.'); setComments(rows=>rows.map(c=>c.id===commentId?{...c,myReaction:data.reaction,reactionCount:data.reactionCount}:c)); } catch(err) { setError(err instanceof Error?err.message:'Reaction failed.'); }
+  }
   async function openComments(post:FeedPost) {
     setCommentPost(post); setComments([]); setCommentDraft(''); setReplyTo(null);
     try { const response=await fetch('/api/posts/'+post.id+'/comments',{credentials:'include'}); const data=await response.json(); if(!response.ok) throw new Error(data.error||'Comments could not be loaded.'); setComments(data.comments); } catch(err) { setError(err instanceof Error?err.message:'Comments could not be loaded.'); }
@@ -410,7 +416,7 @@ export default function App() {
                 <div className="comments-post-context">{commentPost.body}</div><div className="comments-list">
                   {comments.length===0 ? <p className="admin-muted">{language==='bn'?'এখনো কোনো মন্তব্য নেই।':'No comments yet.'}</p> : comments.filter(c=>!c.parentId).map(c=><div className="comment-thread" key={c.id}>
                     <div className="comment-item"><div className="mini-avatar">{c.author.name.slice(0,1)}</div><div className="comment-bubble"><strong>{c.author.name}</strong><p>{c.body}</p><small>{new Date(c.createdAt).toLocaleString(language==='bn'?'bn-BD':'en-GB')}{c.edited?' · Edited':''}</small></div></div>
-                    <div className="comment-tools"><button onClick={()=>setReplyTo(c)}>{language==='bn'?'রিপ্লাই':'Reply'}</button><span>{c.reactionCount?('👍 '+c.reactionCount):''}</span></div>
+                    <div className="comment-tools"><button onClick={()=>setReplyTo(c)}>{language==='bn'?'রিপ্লাই':'Reply'}</button><button className={c.myReaction?'comment-reacted':''} onClick={()=>chooseCommentReaction(c.id,c.myReaction?null:'like')}>{c.myReaction==='love'?'❤️':c.myReaction==='haha'?'😂':c.myReaction==='wow'?'😮':c.myReaction==='sad'?'😢':c.myReaction==='angry'?'😡':'👍'} {c.reactionCount||''}</button><button onClick={()=>setCommentReactionMenu(commentReactionMenu===c.id?null:c.id)}>•••</button>{commentReactionMenu===c.id && <span className="comment-reaction-picker">{reactionChoices.map(r=><button key={r.value} title={r.label} onClick={()=>chooseCommentReaction(c.id,r.value)}>{r.emoji}</button>)}</span>}</div>
                     {comments.filter(reply=>reply.parentId===c.id).map(reply=><div className="comment-reply" key={reply.id}><div className="mini-avatar">{reply.author.name.slice(0,1)}</div><div className="comment-bubble"><strong>{reply.author.name}</strong><p>{reply.body}</p><small>{new Date(reply.createdAt).toLocaleString(language==='bn'?'bn-BD':'en-GB')}</small></div></div>)}
                   </div>)}
                 </div>
