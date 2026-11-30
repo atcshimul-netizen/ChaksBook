@@ -218,7 +218,7 @@ export default function App() {
         setPassword('');
       } else {
         setUser(data.user);
-        setMode('account');
+        setMode('home');
         setMessage(data.message);
       }
     } catch (err) {
@@ -268,7 +268,7 @@ export default function App() {
                 <div className="cover-art"><div className="cover-emblem"><Coffee size={42}/></div><span>CHAKSBOOK</span></div>
                 <div className="group-identity">
                   <div className="group-avatar"><Coffee size={30}/></div>
-                  <div className="group-title"><h1>চা-খোর কল্যাণ সমিতি (চাকস)</h1><p>{language === 'bn' ? 'চা-খোরদের নিজস্ব অনলাইন কমিউনিটি' : 'The online community for tea lovers'}</p><small><Users size={14}/> {memberCount.toLocaleString()} {language === 'bn' ? 'জন সদস্য' : 'members'} · {language === 'bn' ? 'পাবলিক গ্রুপ' : 'Public group'}</small></div>
+                  <div className="group-title"><h1>চা-খোর কল্যাণ সমিতি (চাকস)</h1><p>{language === 'bn' ? 'চা-খোরদের নিজস্ব অনলাইন কমিউনিটি' : 'The online community for tea lovers'}</p><small><Users size={14}/> {memberCount.toLocaleString()} {language === 'bn' ? 'জন সদস্য' : 'members'} · {language === 'bn' ? 'পাবলিক গ্রুপ' : 'Public group'}</small>{user && (user.role === 'admin' || user.role === 'moderator') && <button className="group-dashboard-button" onClick={() => { setMode('dashboard'); setAdminTab('overview'); setMessage(''); }}>{language === 'bn' ? 'ড্যাশবোর্ড' : 'Dashboard'}</button>}</div>
                   <div className="group-actions"><button className="join-button" onClick={() => setMode(user ? 'account' : 'register')}>{user ? (language === 'bn' ? 'আপনার অ্যাকাউন্ট' : 'Your Account') : (language === 'bn' ? 'যোগ দিন' : 'Join Group')}</button><button className="login-link" onClick={() => setMode('login')}>{language === 'bn' ? 'লগইন' : 'Log In'}</button></div>
                 </div>
                 <nav className="group-nav"><button className="active">{language === 'bn' ? 'আলোচনা' : 'Discussion'}</button><button disabled>{language === 'bn' ? 'সদস্য' : 'Members'}</button><button disabled>{language === 'bn' ? 'মিডিয়া' : 'Media'}</button><button disabled>{language === 'bn' ? 'সম্পর্কে' : 'About'}</button></nav>
@@ -308,7 +308,7 @@ export default function App() {
             <div className="admin-dashboard">
               <div className="admin-heading">
                 <div><span className="admin-kicker">ADMINISTRATION</span><h2>{language === 'bn' ? 'অ্যাডমিন ড্যাশবোর্ড' : 'Admin Dashboard'}</h2><p>{user.displayName} · Administrator</p></div>
-                <button className="back-button" onClick={() => { setMode('account'); setMessage(''); }}>{language === 'bn' ? 'ফিরে যান' : 'Back'}</button>
+                <button className="back-button" onClick={() => { setMode('home'); setMessage(''); }}>{language === 'bn' ? 'ফিরে যান' : 'Back'}</button>
               </div>
               <nav className="admin-tabs">
                 <button className={adminTab === 'overview' ? 'selected' : ''} onClick={() => { setAdminTab('overview'); setMessage(''); }}>{language === 'bn' ? 'ওভারভিউ' : 'Overview'}</button>
@@ -346,7 +346,7 @@ export default function App() {
                 <strong>{user.accountStatus === 'active' ? 'Membership Approved' : 'Membership Pending Approval'}</strong>
                 <span>{user.accountStatus === 'active' ? 'You are a ChaksBook member.' : 'Your email is verified. You can post and comment once an admin approves your membership.'}</span>
               </div>
-              {user.role === 'admin' && <button className="primary-button admin-launch" onClick={() => { setMode('dashboard'); setAdminTab('overview'); setMessage(''); }}>{language === 'bn' ? 'অ্যাডমিন ড্যাশবোর্ড খুলুন' : 'Open Admin Dashboard'}</button>}
+              {(user.role === 'admin' || user.role === 'moderator') && <button className="primary-button admin-launch" onClick={() => { setMode('dashboard'); setAdminTab('overview'); setMessage(''); }}>{language === 'bn' ? 'ড্যাশবোর্ড খুলুন' : 'Open Dashboard'}</button>}
               <button className="primary-button" onClick={logout} disabled={busy}>{language === 'bn' ? 'লগআউট' : 'Log Out'}</button>
             </div>
           ) : (
