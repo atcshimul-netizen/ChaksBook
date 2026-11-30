@@ -104,7 +104,7 @@ export default function App() {
     if (window.location.pathname !== nextPath) {
       window.history.pushState({ chaksbook: true, mode }, '', nextPath);
     }
-  }, [mode]);
+  }, [mode, profileUsername]);
 
 
   useEffect(() => {
@@ -397,8 +397,8 @@ export default function App() {
 
           ) : mode === 'profile' && profile ? (
             <div className="member-profile">
-              <div className="profile-cover" style={profile.cover_url ? { backgroundImage: 'linear-gradient(180deg,transparent,#0005),url(' + profile.cover_url + ')' } : undefined}>
-                {!profile.cover_url && <span>CHAKSBOOK</span>}
+              <div className="profile-cover">
+                {profile.cover_url ? <img className="profile-cover-image" src={profile.cover_url} alt="" /> : <span>CHAKSBOOK</span>}
                 <div className="profile-avatar">{profile.avatar_url ? <img src={profile.avatar_url} alt="" /> : profile.display_name.slice(0,1)}</div>
               </div>
               <div className="profile-heading"><div><h1>{profile.display_name}</h1><p>@{profile.username}</p>{profile.bio && <div className="profile-bio">{profile.bio}</div>}<div className="profile-details">{profile.location && <span>📍 {profile.location}</span>}{profile.website && <a href={profile.website} target="_blank" rel="noreferrer">{profile.website}</a>}</div></div>
