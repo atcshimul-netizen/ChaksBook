@@ -57,19 +57,19 @@ router.get('/posts/:postId/comments', async (req,res) => {
   if(!posts.length) return res.status(404).json({error:'পোস্টটি পাওয়া যায়নি।'});
   const user=await currentUser(req);
   const sort = ['newest','oldest'].includes(req.query.sort) ? req.query.sort : 'relevant';
-  const order = sort === 'newest' ? 'c.created_at DESC,c.id DESC' : 'c.created_at ASC,c.id ASC';
+  const order = sort === 'newest' ? 'c.created_at DESC,c.id DESC' : sort === 'oldest' ? 'c.created_at ASC,c.id ASC' : 'reaction_count DESC,c.created_at ASC,c.id ASC';
   const [rows]=await getDatabasePool().execute(
-    `SELECT c.id,c.post_id,c.parent_id,c.body,c.created_at,c.edited_at,
+    `SELECT c.id,c.post_id,c.parent_id,c.body,c.status,c.created_at,c.edited_at,
             u.id AS author_id,u.username,u.display_name,u.avatar_url,
             (SELECT COUNT(*) FROM comment_reactions cr WHERE cr.comment_id=c.id) AS reaction_count,
             (SELECT reaction FROM comment_reactions cr WHERE cr.comment_id=c.id AND cr.user_id=? LIMIT 1) AS my_reaction
      FROM comments c JOIN users u ON u.id=c.author_id
-     WHERE c.post_id=? AND c.status='published'
+     WHERE c.post_id=? AND c.status IN ('published','removed')
      ORDER BY ${order}`,
     [user?.id || 0,postId]
   );
   return res.json({comments:rows.map(c=>({
-    id:c.id,parentId:c.parent_id,body:c.body,createdAt:c.created_at,edited:Boolean(c.edited_at),
+    id:c.id,parentId:c.parent_id,body:c.body,createdAt:c.created_at,edited:Boolean(c.edited_at),deleted:c.status==='removed',
     author:{id:c.author_id,username:c.username,name:c.display_name,avatarUrl:c.avatar_url},
     reactionCount:Number(c.reaction_count),myReaction:c.my_reaction || null
   }))});
