@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useState } from 'react';
+import { FormEvent, useEffect, useRef, useState } from 'react';
 import { Coffee, Users, ShieldCheck, Mail, LockKeyhole, UserRound, CheckCircle2 } from 'lucide-react';
 
 type AdminOverview = { counts: { pendingPosts: number; pendingMemberships: number; unresolvedReports: number }; recentActivity: Array<{ id: number; action_type: string; target_type: string; target_id: number; created_at: string; actor_name: string | null }> };
@@ -28,7 +28,16 @@ export default function App() {
     try { localStorage.setItem('chaksbook-language', next); } catch { /* storage may be unavailable */ }
     document.documentElement.lang = next;
   }
-  const [mode, setMode] = useState<'home' | 'login' | 'register' | 'verify' | 'account' | 'dashboard'>('home');
+  const [mode, setMode] = useState<'home' | 'login' | 'register' | 'verify' | 'account' | 'dashboard'>(() => {
+    const path = window.location.pathname;
+    if (path === '/login') return 'login';
+    if (path === '/join') return 'register';
+    if (path === '/dashboard') return 'dashboard';
+    if (path === '/account') return 'account';
+    if (path === '/verify-email') return 'verify';
+    return 'home';
+  });
+  const skipNextHistoryPush = useRef(true);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -51,6 +60,40 @@ export default function App() {
   const [postDraft, setPostDraft] = useState('');
 
   const verificationToken = new URLSearchParams(window.location.search).get('token');
+
+  const pathForMode = (next: typeof mode) => ({
+    home: '/', login: '/login', register: '/join', verify: '/verify-email',
+    account: '/account', dashboard: '/dashboard'
+  })[next];
+
+  useEffect(() => {
+    const handlePopState = () => {
+      const path = window.location.pathname;
+      const next = path === '/login' ? 'login'
+        : path === '/join' ? 'register'
+        : path === '/dashboard' ? 'dashboard'
+        : path === '/account' ? 'account'
+        : path === '/verify-email' ? 'verify' : 'home';
+      skipNextHistoryPush.current = true;
+      setMode(next);
+      setError('');
+      setMessage('');
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  useEffect(() => {
+    if (skipNextHistoryPush.current) {
+      skipNextHistoryPush.current = false;
+      return;
+    }
+    const nextPath = pathForMode(mode);
+    if (window.location.pathname !== nextPath) {
+      window.history.pushState({ chaksbook: true, mode }, '', nextPath);
+    }
+  }, [mode]);
+
 
   useEffect(() => {
     if (window.location.pathname === '/verify-email' && verificationToken) {
@@ -269,7 +312,7 @@ export default function App() {
                 <div className="group-identity">
                   <div className="group-avatar"><Coffee size={30}/></div>
                   <div className="group-title"><h1>চা-খোর কল্যাণ সমিতি (চাকস)</h1><p>{language === 'bn' ? 'চা-খোরদের নিজস্ব অনলাইন কমিউনিটি' : 'The online community for tea lovers'}</p><small><Users size={14}/> {memberCount.toLocaleString()} {language === 'bn' ? 'জন সদস্য' : 'members'} · {language === 'bn' ? 'পাবলিক গ্রুপ' : 'Public group'}</small>{user && (user.role === 'admin' || user.role === 'moderator') && <button className="group-dashboard-button" onClick={() => { setMode('dashboard'); setAdminTab('overview'); setMessage(''); }}>{language === 'bn' ? 'ড্যাশবোর্ড' : 'Dashboard'}</button>}</div>
-                  <div className="group-actions"><button className="join-button" onClick={() => setMode(user ? 'account' : 'register')}>{user ? (language === 'bn' ? 'আপনার অ্যাকাউন্ট' : 'Your Account') : (language === 'bn' ? 'যোগ দিন' : 'Join Group')}</button><button className="login-link" onClick={() => setMode('login')}>{language === 'bn' ? 'লগইন' : 'Log In'}</button></div>
+                  <div className="group-actions">{user ? <><button className="join-button" onClick={() => setMode('account')}>{language === 'bn' ? 'আপনার অ্যাকাউন্ট' : 'Your Account'}</button><button className="login-link" onClick={logout}>{language === 'bn' ? 'লগআউট' : 'Log Out'}</button></> : <><button className="join-button" onClick={() => setMode('register')}>{language === 'bn' ? 'যোগ দিন' : 'Join Group'}</button><button className="login-link" onClick={() => setMode('login')}>{language === 'bn' ? 'লগইন' : 'Log In'}</button></>}</div>
                 </div>
                 <nav className="group-nav"><button className="active">{language === 'bn' ? 'আলোচনা' : 'Discussion'}</button><button disabled>{language === 'bn' ? 'সদস্য' : 'Members'}</button><button disabled>{language === 'bn' ? 'মিডিয়া' : 'Media'}</button><button disabled>{language === 'bn' ? 'সম্পর্কে' : 'About'}</button></nav>
               </section>
@@ -304,11 +347,11 @@ export default function App() {
               {error && <p className="error-message">{error}</p>}
               <button className="primary-button" onClick={() => { setMode('login'); setError(''); setMessage(''); window.history.replaceState({}, '', '/'); }}>{language === 'bn' ? 'লগইন পেজে যান' : 'Go to Login'}</button>
             </div>
-          ) : mode === 'dashboard' && user ? (
+          ) : mode === 'dashboard' && user && (user.role === 'admin' || user.role === 'moderator') ? (
             <div className="admin-dashboard">
               <div className="admin-heading">
-                <div><span className="admin-kicker">ADMINISTRATION</span><h2>{language === 'bn' ? 'অ্যাডমিন ড্যাশবোর্ড' : 'Admin Dashboard'}</h2><p>{user.displayName} · Administrator</p></div>
-                <button className="back-button" onClick={() => { setMode('home'); setMessage(''); }}>{language === 'bn' ? 'ফিরে যান' : 'Back'}</button>
+                <div className="admin-heading-brand"><span className="admin-kicker">{language === 'bn' ? 'গ্রুপ পরিচালনা' : 'GROUP MANAGEMENT'}</span><h2>{language === 'bn' ? 'অ্যাডমিন টুলস' : 'Admin Tools'}</h2><p>চা-খোর কল্যাণ সমিতি (চাকস) · {user.displayName} · {user.role === 'admin' ? (language === 'bn' ? 'অ্যাডমিন' : 'Admin') : (language === 'bn' ? 'মডারেটর' : 'Moderator')}</p></div>
+                <button className="back-button" onClick={() => { setMode('home'); setMessage(''); }}>{language === 'bn' ? 'গ্রুপে ফিরে যান' : 'View Group'}</button>
               </div>
               <nav className="admin-tabs">
                 <button className={adminTab === 'overview' ? 'selected' : ''} onClick={() => { setAdminTab('overview'); setMessage(''); }}>{language === 'bn' ? 'ওভারভিউ' : 'Overview'}</button>
