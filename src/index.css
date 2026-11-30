@@ -89,44 +89,98 @@ footer span { padding: 0 5px; color: #16834a; }
 @media(max-width:480px) { .auth-shell { width:calc(100% - 28px); padding:35px 0 44px; } .auth-card { padding:22px 18px; } .auth-intro h1 { font-size:35px; letter-spacing:-1px; } .topbar-note { font-size:10px; } }
 
 
-.auth-shell:has(.admin-dashboard) { grid-template-columns:1fr; max-width:1000px; padding-top:38px; }
+/* Facebook Groups-inspired administration workspace */
+.auth-shell:has(.admin-dashboard) {
+  display:block;
+  width:min(1180px,calc(100% - 36px));
+  max-width:1180px;
+  padding:28px 0 64px;
+}
 .auth-shell:has(.admin-dashboard) .auth-intro { display:none; }
-.auth-shell:has(.admin-dashboard) .auth-card { width:100%; padding:28px; }
-
-
-.admin-dashboard { width:100%; text-align:left; }
-.admin-heading { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; margin-bottom:22px; }
-.admin-kicker { color:#16834a; font-size:10px; font-weight:800; letter-spacing:1.3px; }
-.admin-heading h2 { margin:6px 0 2px; font:700 24px 'Hind Siliguri',sans-serif; }
-.admin-heading p { margin:0; color:#7a887e; font-size:12px; }
-.back-button { border:1px solid #e0e8e2; border-radius:9px; background:#fff; padding:8px 12px; color:#526157; font:600 12px 'Hind Siliguri',sans-serif; cursor:pointer; }
-.admin-tabs { display:flex; gap:5px; border-bottom:1px solid #e5ece6; margin-bottom:18px; overflow-x:auto; }
-.admin-tabs button { flex:0 0 auto; padding:10px 12px; border:0; border-bottom:2px solid transparent; background:transparent; color:#78857b; font:600 13px 'Hind Siliguri',sans-serif; cursor:pointer; }
+.auth-shell:has(.admin-dashboard) .auth-card {
+  width:100%;
+  padding:0;
+  overflow:hidden;
+  border:1px solid #dfe4e0;
+  border-radius:12px;
+  background:#f0f2f5;
+  box-shadow:0 1px 2px #17251d0b;
+}
+.admin-dashboard { width:100%; padding:22px; text-align:left; }
+.admin-heading {
+  display:flex; justify-content:space-between; align-items:center; gap:16px;
+  padding:4px 2px 20px; margin-bottom:0;
+}
+.admin-kicker { color:#16834a; font-size:10px; font-weight:800; letter-spacing:1.25px; }
+.admin-heading h2 { margin:4px 0 3px; color:#1c2b21; font:700 25px 'Hind Siliguri',sans-serif; }
+.admin-heading p { margin:0; color:#68776d; font:12px 'Hind Siliguri',sans-serif; }
+.back-button {
+  flex:0 0 auto; border:1px solid #d8dfda; border-radius:7px; background:#fff;
+  padding:9px 14px; color:#34473a; font:600 12px 'Hind Siliguri',sans-serif; cursor:pointer;
+}
+.back-button:hover { background:#f7faf7; }
+.admin-tabs {
+  display:flex; gap:4px; padding:0 2px; margin:0 -22px 18px;
+  border-top:1px solid #dfe4e0; border-bottom:1px solid #dfe4e0;
+  background:#fff; overflow-x:auto;
+}
+.admin-tabs button {
+  flex:0 0 auto; padding:15px 18px 13px; border:0; border-bottom:3px solid transparent;
+  background:transparent; color:#656f68; font:600 13px 'Hind Siliguri',sans-serif; cursor:pointer;
+}
+.admin-tabs button:hover { background:#f7f9f7; }
 .admin-tabs button.selected { border-bottom-color:#16834a; color:#176d40; }
-.admin-stat-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin-bottom:18px; }
-.admin-stat { padding:15px 13px; border:1px solid #e3ebe5; border-radius:12px; background:#f9fbf9; }
-.admin-stat span { display:block; min-height:38px; color:#758278; font:12px/1.5 'Hind Siliguri',sans-serif; }
-.admin-stat strong { display:block; color:#17251d; font-size:27px; line-height:1.2; }
-.admin-panel { padding:17px; border:1px solid #e3ebe5; border-radius:13px; background:#fff; }
-.admin-panel h3 { margin:0 0 13px; color:#25352b; font:700 16px 'Hind Siliguri',sans-serif; }
+.admin-stat-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin-bottom:16px; }
+.admin-stat {
+  display:flex; flex-direction:column; gap:8px; min-height:102px; padding:17px 18px;
+  border:1px solid #e0e5e1; border-radius:9px; background:#fff;
+}
+.admin-stat span { color:#65736a; font:12px/1.5 'Hind Siliguri',sans-serif; }
+.admin-stat strong { color:#17251d; font-size:29px; line-height:1.1; }
+.admin-panel {
+  padding:19px; border:1px solid #e0e5e1; border-radius:9px; background:#fff;
+}
+.admin-panel h3 { margin:0 0 14px; color:#25352b; font:700 17px 'Hind Siliguri',sans-serif; }
 .admin-muted { color:#849087; font:13px 'Hind Siliguri',sans-serif; }
-.activity-row { display:flex; flex-wrap:wrap; align-items:center; gap:7px 12px; padding:11px 0; border-top:1px solid #edf1ed; font:12px 'Hind Siliguri',sans-serif; }
+.activity-row {
+  display:flex; flex-wrap:wrap; align-items:center; gap:7px 12px;
+  padding:13px 0; border-top:1px solid #edf0ed; font:12px 'Hind Siliguri',sans-serif;
+}
 .activity-row strong { color:#34473a; }
 .activity-row span { color:#637168; text-transform:capitalize; }
 .activity-row small { margin-left:auto; color:#9aa49c; font-size:10px; }
-.request-row { display:flex; justify-content:space-between; align-items:center; gap:14px; padding:13px 0; border-top:1px solid #edf1ed; }
+.request-row {
+  display:flex; justify-content:space-between; align-items:center; gap:14px;
+  padding:15px 0; border-top:1px solid #edf0ed;
+}
 .request-person { display:flex; min-width:0; flex-direction:column; gap:3px; font-family:'Hind Siliguri',sans-serif; }
 .request-person strong { color:#26372c; font-size:14px; }
 .request-person span { overflow-wrap:anywhere; color:#748178; font:12px Inter,sans-serif; }
 .request-person small { color:#9aa49c; font-size:11px; }
-.request-actions { display:flex; flex:0 0 auto; gap:6px; }
-.request-actions button { border:0; border-radius:8px; padding:8px 10px; background:#16834a; color:white; font:600 12px 'Hind Siliguri',sans-serif; cursor:pointer; }
+.request-actions { display:flex; flex:0 0 auto; gap:7px; }
+.request-actions button {
+  border:0; border-radius:7px; padding:9px 12px; background:#16834a; color:white;
+  font:600 12px 'Hind Siliguri',sans-serif; cursor:pointer;
+}
 .request-actions .reject-button { border:1px solid #e6dada; background:#fff; color:#a34b4b; }
 .request-actions button:disabled { opacity:.5; cursor:wait; }
 .admin-launch { margin-bottom:10px; }
-@media(max-width:520px) { .admin-stat-grid { grid-template-columns:1fr 1fr; } .admin-stat:last-child { grid-column:1/-1; } .request-row { align-items:flex-start; flex-direction:column; } .request-actions { width:100%; } .request-actions button { flex:1; } .activity-row small { width:100%; margin-left:0; } }
-
-
+@media(max-width:700px) {
+  .auth-shell:has(.admin-dashboard) { width:100%; padding:10px 0 30px; }
+  .auth-shell:has(.admin-dashboard) .auth-card { border-radius:0; border-left:0; border-right:0; }
+  .admin-dashboard { padding:15px 12px; }
+  .admin-heading { align-items:flex-start; }
+  .admin-heading h2 { font-size:21px; }
+  .admin-tabs { margin:0 -12px 14px; }
+  .admin-tabs button { padding:13px 14px 11px; }
+  .admin-stat-grid { grid-template-columns:1fr 1fr; gap:8px; }
+  .admin-stat:last-child { grid-column:1/-1; }
+  .admin-panel { padding:15px 12px; }
+  .request-row { align-items:flex-start; flex-direction:column; }
+  .request-actions { width:100%; }
+  .request-actions button { flex:1; }
+  .activity-row small { width:100%; margin-left:0; }
+}
 .header-tools { display:flex; align-items:center; gap:16px; }
 .language-switch { display:flex; align-items:center; gap:3px; padding:3px; border:1px solid #e3ebe5; border-radius:9px; background:#f7faf7; }
 .language-switch button { border:0; border-radius:6px; padding:6px 9px; background:transparent; color:#69776d; font:600 11px Inter,'Hind Siliguri',sans-serif; cursor:pointer; }
