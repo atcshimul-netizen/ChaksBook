@@ -212,3 +212,10 @@ footer span { padding: 0 5px; color: #16834a; }
  .feed-toolbar,.side-card,.post-card,.create-post,.visitor-note,.empty-feed { border-radius:9px; }
  .post-photos.multi img { height:170px; }
 }
+
+.post-composer { padding:16px; border:1px solid #e1e7e2; border-radius:11px; background:#fff; }
+.post-composer textarea { display:block; width:100%; min-height:150px; resize:vertical; border:1px solid #e1e7e2; border-radius:9px; padding:12px; color:#26352b; font:14px/1.7 'Hind Siliguri',sans-serif; outline:none; }
+.post-composer textarea:focus { border-color:#16834a; box-shadow:0 0 0 3px #16834a15; }
+.composer-footer { display:flex; align-items:center; justify-content:flex-end; gap:8px; margin-top:10px; }
+.composer-footer small { margin-right:auto; color:#89968c; font-size:11px; }
+.composer-hint { display:block; margin-top:9px; color:#89968c; font:11px 'Hind Siliguri',sans-serif; }
