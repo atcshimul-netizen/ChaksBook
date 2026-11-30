@@ -353,3 +353,43 @@ footer span { padding: 0 5px; color: #16834a; }
 
 .profile-cover-image { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
 .profile-avatar { z-index:1; }
+
+
+/* Interactive post reactions and full-screen comments */
+.post-actions { position:relative; }
+.post-actions>button,.reaction-control>button { width:100%; cursor:pointer; }
+.post-actions button:hover { background:#f5f8f5; }
+.post-actions button.reacted { color:#16834a; font-weight:700; }
+.reaction-control { position:relative; }
+.reaction-picker { position:absolute; z-index:5; left:50%; bottom:calc(100% + 7px); transform:translateX(-50%); display:flex; gap:3px; padding:7px; border:1px solid #e1e7e2; border-radius:999px; background:#fff; box-shadow:0 5px 20px #17251d20; }
+.reaction-picker button { width:34px; height:34px; padding:0; border:0; border-radius:50%; background:#f5f8f5; font-size:19px; cursor:pointer; }
+.reaction-picker button:hover { transform:scale(1.15); }
+.comment-count-link { padding:0; border:0; background:transparent; color:#849087; font:inherit; cursor:pointer; }
+.comment-count-link:hover { text-decoration:underline; color:#16834a; }
+.comments-overlay { position:fixed; z-index:1000; inset:0; display:flex; justify-content:center; align-items:stretch; padding:0; background:#10181070; }
+.comments-sheet { display:flex; flex-direction:column; width:min(720px,100%); height:100%; background:#fff; box-shadow:0 0 30px #0002; }
+.comments-header { flex:0 0 auto; display:flex; align-items:center; gap:14px; padding:14px 18px; border-bottom:1px solid #e8eee9; }
+.comments-header>button { width:36px; height:36px; border:0; border-radius:50%; background:#f0f4f1; color:#34473a; font-size:20px; cursor:pointer; }
+.comments-header>div { flex:1; display:flex; flex-direction:column; gap:2px; }
+.comments-header strong { color:#17251d; font:700 17px 'Hind Siliguri',sans-serif; }
+.comments-header small { color:#839087; font-size:11px; }
+.comments-post-context { flex:0 0 auto; max-height:130px; overflow:auto; padding:15px 20px; border-bottom:1px solid #edf1ed; color:#405247; white-space:pre-wrap; font:13px/1.7 'Hind Siliguri',sans-serif; }
+.comments-list { flex:1; min-height:0; overflow-y:auto; padding:18px 20px 28px; }
+.comment-thread { margin-bottom:18px; }
+.comment-item,.comment-reply { display:flex; align-items:flex-start; gap:9px; }
+.comment-bubble { max-width:calc(100% - 48px); padding:10px 13px; border-radius:14px; background:#f0f2f5; }
+.comment-bubble strong { color:#26372c; font:700 12px 'Hind Siliguri',sans-serif; }
+.comment-bubble p { margin:3px 0 5px; color:#26352b; white-space:pre-wrap; overflow-wrap:anywhere; font:13px/1.65 'Hind Siliguri',sans-serif; }
+.comment-bubble small { color:#89968c; font-size:10px; }
+.comment-tools { display:flex; gap:14px; margin:4px 0 8px 48px; color:#87938a; font-size:11px; }
+.comment-tools button { padding:0; border:0; background:transparent; color:#65736a; font:600 11px 'Hind Siliguri',sans-serif; cursor:pointer; }
+.comment-reply { margin:8px 0 0 42px; }
+.comments-locked { flex:0 0 auto; padding:14px 18px; border-top:1px solid #edf1ed; color:#7b887e; text-align:center; font:12px 'Hind Siliguri',sans-serif; }
+.comments-locked button { margin-left:8px; border:0; border-radius:7px; padding:7px 12px; background:#16834a; color:white; cursor:pointer; }
+.comment-composer { flex:0 0 auto; display:flex; align-items:flex-end; gap:10px; padding:13px 16px; border-top:1px solid #e8eee9; background:#fff; }
+.comment-composer textarea { flex:1; min-height:42px; max-height:120px; resize:vertical; border:1px solid #dfe7e1; border-radius:20px; padding:10px 14px; outline:none; font:13px/1.5 'Hind Siliguri',sans-serif; }
+.comment-composer>button { border:0; border-radius:20px; padding:11px 17px; background:#16834a; color:#fff; font:600 12px 'Hind Siliguri',sans-serif; cursor:pointer; }
+.comment-composer>button:disabled { opacity:.5; cursor:wait; }
+.replying-to { position:absolute; align-self:flex-start; margin-top:-42px; padding:5px 9px; border-radius:8px; background:#eaf5ed; color:#176d40; font:11px 'Hind Siliguri',sans-serif; }
+.replying-to button { margin-left:7px; border:0; background:transparent; cursor:pointer; }
+@media(max-width:600px) { .comments-overlay { background:#fff; } .comments-sheet { width:100%; } .comments-list { padding:14px 12px 22px; } .comments-post-context { padding:12px 14px; } .comment-reply { margin-left:28px; } .comment-composer { padding:10px; } .comment-composer>button { padding:10px 12px; } .reaction-picker button { width:31px; height:31px; } }
