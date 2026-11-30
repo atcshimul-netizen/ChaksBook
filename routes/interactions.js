@@ -114,6 +114,17 @@ router.post('/posts/:postId/comments', async (req,res) => {
   return res.status(201).json({comment:{id:c.id,parentId:c.parent_id,body:c.body,createdAt:c.created_at,edited:false,author:{id:c.author_id,username:c.username,name:c.display_name,avatarUrl:c.avatar_url},reactionCount:0,myReaction:null}});
 });
 
+router.get('/comments/:commentId/context', async (req,res) => {
+  const commentId=Number(req.params.commentId);
+  if(!Number.isSafeInteger(commentId)||commentId<1) return res.status(400).json({error:'মন্তব্যের তথ্য সঠিক নয়।'});
+  const [rows]=await getDatabasePool().execute(
+    "SELECT c.id,c.post_id FROM comments c JOIN posts p ON p.id=c.post_id WHERE c.id=? AND c.status='published' AND p.status='published' AND p.deleted_at IS NULL LIMIT 1",
+    [commentId]
+  );
+  if(!rows.length) return res.status(404).json({error:'আলোচনাটি পাওয়া যায়নি।'});
+  return res.json({postId:rows[0].post_id,commentId:rows[0].id});
+});
+
 router.patch('/comments/:commentId', async (req,res) => {
   const user=await currentUser(req);
   if(!user) return res.status(401).json({error:'মন্তব্য সম্পাদনা করতে লগইন করুন।'});
