@@ -56,6 +56,8 @@ router.get('/posts/:postId/comments', async (req,res) => {
   const [posts]=await getDatabasePool().execute("SELECT id FROM posts WHERE id=? AND status='published' AND deleted_at IS NULL LIMIT 1",[postId]);
   if(!posts.length) return res.status(404).json({error:'পোস্টটি পাওয়া যায়নি।'});
   const user=await currentUser(req);
+  const sort = ['newest','oldest'].includes(req.query.sort) ? req.query.sort : 'relevant';
+  const order = sort === 'newest' ? 'c.created_at DESC,c.id DESC' : 'c.created_at ASC,c.id ASC';
   const [rows]=await getDatabasePool().execute(
     `SELECT c.id,c.post_id,c.parent_id,c.body,c.created_at,c.edited_at,
             u.id AS author_id,u.username,u.display_name,u.avatar_url,
@@ -63,7 +65,7 @@ router.get('/posts/:postId/comments', async (req,res) => {
             (SELECT reaction FROM comment_reactions cr WHERE cr.comment_id=c.id AND cr.user_id=? LIMIT 1) AS my_reaction
      FROM comments c JOIN users u ON u.id=c.author_id
      WHERE c.post_id=? AND c.status='published'
-     ORDER BY c.created_at ASC,c.id ASC`,
+     ORDER BY ${order}`,
     [user?.id || 0,postId]
   );
   return res.json({comments:rows.map(c=>({
@@ -110,6 +112,35 @@ router.post('/posts/:postId/comments', async (req,res) => {
   );
   const c=created[0];
   return res.status(201).json({comment:{id:c.id,parentId:c.parent_id,body:c.body,createdAt:c.created_at,edited:false,author:{id:c.author_id,username:c.username,name:c.display_name,avatarUrl:c.avatar_url},reactionCount:0,myReaction:null}});
+});
+
+router.patch('/comments/:commentId', async (req,res) => {
+  const user=await currentUser(req);
+  if(!user) return res.status(401).json({error:'মন্তব্য সম্পাদনা করতে লগইন করুন।'});
+  const commentId=Number(req.params.commentId);
+  const body=String(req.body?.body||'').trim();
+  if(!Number.isSafeInteger(commentId)||commentId<1||!body||body.length>5000) return res.status(400).json({error:'মন্তব্য ১ থেকে ৫,০০০ অক্ষরের মধ্যে লিখুন।'});
+  const [result]=await getDatabasePool().execute(
+    "UPDATE comments SET body=?,edited_at=UTC_TIMESTAMP() WHERE id=? AND author_id=? AND status='published'",
+    [body,commentId,user.id]
+  );
+  if(!result.affectedRows) return res.status(404).json({error:'মন্তব্যটি পাওয়া যায়নি অথবা আপনি এটি সম্পাদনা করতে পারবেন না।'});
+  const [rows]=await getDatabasePool().execute('SELECT body,edited_at FROM comments WHERE id=?',[commentId]);
+  return res.json({body:rows[0].body,edited:true,editedAt:rows[0].edited_at});
+});
+
+router.delete('/comments/:commentId', async (req,res) => {
+  const user=await currentUser(req);
+  if(!user) return res.status(401).json({error:'মন্তব্য মুছতে লগইন করুন।'});
+  const commentId=Number(req.params.commentId);
+  if(!Number.isSafeInteger(commentId)||commentId<1) return res.status(400).json({error:'মন্তব্যের তথ্য সঠিক নয়।'});
+  const [result]=await getDatabasePool().execute(
+    "UPDATE comments SET status='removed',body='এই মন্তব্যটি মুছে ফেলা হয়েছে।' WHERE id=? AND author_id=? AND status='published'",
+    [commentId,user.id]
+  );
+  if(!result.affectedRows) return res.status(404).json({error:'মন্তব্যটি পাওয়া যায়নি অথবা আপনি এটি মুছতে পারবেন না।'});
+  await getDatabasePool().execute('DELETE FROM comment_reactions WHERE comment_id=?',[commentId]);
+  return res.json({message:'মন্তব্য মুছে ফেলা হয়েছে।'});
 });
 
 router.post('/comments/:commentId/reaction', async (req,res) => {
