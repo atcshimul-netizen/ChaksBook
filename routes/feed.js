@@ -12,7 +12,7 @@ router.get('/', async (req, res) => {
   const [posts] = await pool.query(
     `SELECT p.id, p.body, p.is_pinned, p.is_featured, p.is_announcement,
             p.comments_locked, p.published_at, p.created_at,
-            u.id AS author_id, u.display_name AS author_name, u.avatar_url AS author_avatar,
+            u.id AS author_id, u.username AS author_username, u.display_name AS author_name, u.avatar_url AS author_avatar,
             (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id AND c.status = 'published') AS comment_count,
             (SELECT COUNT(*) FROM post_reactions pr WHERE pr.post_id = p.id) AS reaction_count
      FROM posts p JOIN users u ON u.id = p.author_id
@@ -42,7 +42,7 @@ router.get('/', async (req, res) => {
       id: p.id, body: p.body, isPinned: Boolean(p.is_pinned),
       isFeatured: Boolean(p.is_featured), isAnnouncement: Boolean(p.is_announcement),
       commentsLocked: Boolean(p.comments_locked), publishedAt: p.published_at,
-      author: { id: p.author_id, name: p.author_name, avatarUrl: p.author_avatar },
+      author: { id: p.author_id, username: p.author_username, name: p.author_name, avatarUrl: p.author_avatar },
       commentCount: Number(p.comment_count), reactionCount: Number(p.reaction_count),
       photos: byPost.get(p.id) || []
     })),
