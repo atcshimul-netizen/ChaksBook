@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useRef, useState } from 'react';
-import { Coffee, Users, ShieldCheck, Mail, LockKeyhole, UserRound, CheckCircle2 } from 'lucide-react';
+import { Coffee, Users, ShieldCheck, Mail, LockKeyhole, UserRound, CheckCircle2, Bell } from 'lucide-react';
 
 type AdminOverview = { counts: { pendingPosts: number; pendingMemberships: number; unresolvedReports: number }; recentActivity: Array<{ id: number; action_type: string; target_type: string; target_id: number; created_at: string; actor_name: string | null }> };
 type ActivityEntry = { id: number; action_type: string; target_type: string; target_id: number; created_at: string; actor_name: string | null };
@@ -10,6 +10,7 @@ type MembershipRequest = { request_id: number; user_id: number; display_name: st
 
 type MemberProfile = { id:number; username:string; display_name:string; avatar_url:string|null; cover_url:string|null; bio:string|null; location:string|null; website:string|null; role:string; created_at?:string };
 type ProfilePost = { id:number; body:string|null; published_at:string };
+type AppNotification = { id:number; type:string; entity_type:string|null; entity_id:number|null; message:string; is_read:boolean; created_at:string; actor_name:string|null; actor_username:string|null; actor_avatar:string|null };
 type User = {
   id: number;
   displayName: string;
@@ -50,6 +51,10 @@ export default function App() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [user, setUser] = useState<User | null>(null);
+  const [notifications,setNotifications]=useState<AppNotification[]>([]);
+  const [unreadNotifications,setUnreadNotifications]=useState(0);
+  const [notificationsOpen,setNotificationsOpen]=useState(false);
+  const [notificationsBusy,setNotificationsBusy]=useState(false);
   const [profileUsername, setProfileUsername] = useState(() => window.location.pathname.startsWith('/u/') ? decodeURIComponent(window.location.pathname.slice(3)) : '');
   const [profile, setProfile] = useState<MemberProfile | null>(null);
   const [profilePosts, setProfilePosts] = useState<ProfilePost[]>([]);
@@ -148,6 +153,8 @@ export default function App() {
       .catch(() => undefined);
   }, []);
 
+
+  useEffect(() => { if(user?.accountStatus==='active') loadNotifications(); else { setNotifications([]); setUnreadNotifications(0); } }, [user?.id,user?.accountStatus]);
 
   useEffect(() => {
     if (mode !== 'profile') return;
@@ -352,6 +359,41 @@ export default function App() {
     }
   }
 
+  async function loadNotifications() {
+    if(!user || user.accountStatus!=='active') return;
+    setNotificationsBusy(true);
+    try {
+      const response=await fetch('/api/notifications',{credentials:'include'});
+      const data=await response.json();
+      if(!response.ok) throw new Error(data.error||'Notifications could not be loaded.');
+      setNotifications(data.notifications||[]);
+      setUnreadNotifications(data.unreadCount||0);
+    } catch(err) { setError(err instanceof Error?err.message:'Notifications could not be loaded.'); }
+    finally { setNotificationsBusy(false); }
+  }
+
+  async function openNotification(item:AppNotification) {
+    setNotificationsOpen(false);
+    if(!item.is_read) {
+      await fetch('/api/notifications/'+item.id+'/read',{method:'PATCH',credentials:'include'});
+      setNotifications(rows=>rows.map(n=>n.id===item.id?{...n,is_read:true}:n));
+      setUnreadNotifications(n=>Math.max(0,n-1));
+    }
+    if(item.entity_type==='post' && item.entity_id) {
+      const post=feedPosts.find(p=>p.id===item.entity_id);
+      if(post) openComments(post);
+      else setMode('home');
+    } else if(item.entity_type==='comment') {
+      const comment=comments.find(c=>c.id===item.entity_id);
+      if(comment) { const post=feedPosts.find(p=>p.id===commentPost?.id); if(post) openComments(post); }
+    }
+  }
+
+  async function markAllNotificationsRead() {
+    const response=await fetch('/api/notifications/read-all',{method:'PATCH',credentials:'include'});
+    if(response.ok) { setNotifications(rows=>rows.map(n=>({...n,is_read:true}))); setUnreadNotifications(0); }
+  }
+
   async function logout() {
     setBusy(true);
     try {
@@ -371,7 +413,7 @@ export default function App() {
           <span className="brand-mark"><Coffee size={21} strokeWidth={2.4} /></span>
           <span>ChaksBook</span>
         </a>
-        <div className="header-tools"><span className="topbar-note">{language === 'bn' ? 'চা-খোর কল্যাণ সমিতি' : 'Chakosh Community'}</span><div className="language-switch" aria-label="Language"><button type="button" className={language === 'bn' ? 'active' : ''} onClick={() => changeLanguage('bn')}>বাংলা</button><button type="button" className={language === 'en' ? 'active' : ''} onClick={() => changeLanguage('en')}>English</button></div></div>
+        <div className="header-tools"><span className="topbar-note">{language === 'bn' ? 'চা-খোর কল্যাণ সমিতি' : 'Chakosh Community'}</span>{user?.accountStatus==='active' && <div className="notification-wrap"><button className="notification-bell" aria-label="Notifications" onClick={()=>{const opening=!notificationsOpen;setNotificationsOpen(opening);if(opening)loadNotifications();}}><Bell size={20}/>{unreadNotifications>0 && <span className="notification-count">{unreadNotifications>99?'99+':unreadNotifications}</span>}</button>{notificationsOpen && <div className="notification-popover"><div className="notification-heading"><strong>{language==='bn'?'নোটিফিকেশন' : 'Notifications'}</strong><button onClick={markAllNotificationsRead} disabled={!unreadNotifications}>{language==='bn'?'সব পড়া হয়েছে' : 'Mark all read'}</button></div>{notificationsBusy?<p className="notification-empty">Loading…</p>:notifications.length===0?<p className="notification-empty">{language==='bn'?'এখনো কোনো নোটিফিকেশন নেই।':'You have no notifications yet.'}</p>:<div className="notification-list">{notifications.map(n=><button key={n.id} className={'notification-item '+(!n.is_read?'unread':'')} onClick={()=>openNotification(n)}><span className="notification-avatar">{n.actor_avatar?<img src={n.actor_avatar} alt=""/>:(n.actor_name||'C').slice(0,1)}</span><span className="notification-copy"><span>{n.message}</span><small>{n.actor_name && n.actor_name+' · '}{new Date(n.created_at).toLocaleString(language==='bn'?'bn-BD':'en-GB')}</small></span>{!n.is_read && <i/>}</button>)}</div>}</div>}</div>}<div className="language-switch" aria-label="Language"><button type="button" className={language === 'bn' ? 'active' : ''} onClick={() => changeLanguage('bn')}>বাংলা</button><button type="button" className={language === 'en' ? 'active' : ''} onClick={() => changeLanguage('en')}>English</button></div></div>
       </header>
 
       <section className="auth-shell">
