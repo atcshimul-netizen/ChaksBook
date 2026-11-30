@@ -3,6 +3,7 @@ import { Coffee, Users, ShieldCheck, Mail, LockKeyhole, UserRound, CheckCircle2 
 
 type AdminOverview = { counts: { pendingPosts: number; pendingMemberships: number; unresolvedReports: number }; recentActivity: Array<{ id: number; action_type: string; target_type: string; target_id: number; created_at: string; actor_name: string | null }> };
 type ActivityEntry = { id: number; action_type: string; target_type: string; target_id: number; created_at: string; actor_name: string | null };
+type FeedPost = { id:number; body:string|null; isPinned:boolean; isFeatured:boolean; isAnnouncement:boolean; commentsLocked:boolean; publishedAt:string|null; author:{id:number;name:string;avatarUrl:string|null}; commentCount:number; reactionCount:number; photos:string[] };
 type MembershipRequest = { request_id: number; user_id: number; display_name: string; email: string; requested_at: string };
 
 type User = {
@@ -26,7 +27,7 @@ export default function App() {
     try { localStorage.setItem('chaksbook-language', next); } catch { /* storage may be unavailable */ }
     document.documentElement.lang = next;
   }
-  const [mode, setMode] = useState<'login' | 'register' | 'verify' | 'account' | 'dashboard'>('login');
+  const [mode, setMode] = useState<'home' | 'login' | 'register' | 'verify' | 'account' | 'dashboard'>('home');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -40,6 +41,10 @@ export default function App() {
   const [activityRows, setActivityRows] = useState<ActivityEntry[]>([]);
   const [adminBusy, setAdminBusy] = useState(false);
   const [adminError, setAdminError] = useState('');
+  const [feedPosts, setFeedPosts] = useState<FeedPost[]>([]);
+  const [memberCount, setMemberCount] = useState(0);
+  const [feedSort, setFeedSort] = useState<'relevant' | 'newest'>('relevant');
+  const [feedBusy, setFeedBusy] = useState(false);
 
   const verificationToken = new URLSearchParams(window.location.search).get('token');
 
@@ -130,6 +135,20 @@ export default function App() {
       setAdminBusy(false);
     }
   }
+
+  useEffect(() => {
+    if (mode !== 'home') return;
+    setFeedBusy(true);
+    fetch(`/api/feed?sort=${feedSort}`)
+      .then(async response => {
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'Feed could not be loaded.');
+        setFeedPosts(data.posts);
+        setMemberCount(data.memberCount);
+      })
+      .catch(err => setError(err instanceof Error ? err.message : 'Feed could not be loaded.'))
+      .finally(() => setFeedBusy(false));
+  }, [mode, feedSort]);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
