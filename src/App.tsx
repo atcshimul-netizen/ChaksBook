@@ -406,7 +406,7 @@ export default function App() {
               </div>
               {profileEditing && user && user.id === profile.id && <form className="profile-edit-form" onSubmit={saveProfile}>
                 <h3>Edit profile</h3>
-                <label>Username<input value={profileForm.username} onChange={e=>setProfileForm(v=>({...v,username:e.target.value}))} minLength={3} maxLength={30} pattern="[A-Za-z0-9_]+" required/><small>Unique link: chaksbook.nisorgo.com/u/{profileForm.username || 'username'}</small></label>
+                <label>Username<input value={profileForm.username} onChange={e=>setProfileForm(v=>({...v,username:e.target.value}))} minLength={3} maxLength={30} pattern="[A-Za-z0-9._]+" required/><small>Unique link: chaksbook.nisorgo.com/u/{profileForm.username || 'username'}</small></label>
                 <label>Name<input value={profileForm.displayName} onChange={e=>setProfileForm(v=>({...v,displayName:e.target.value}))} minLength={2} maxLength={80} required/></label>
                 <label>Bio<textarea value={profileForm.bio} onChange={e=>setProfileForm(v=>({...v,bio:e.target.value}))} maxLength={500}/></label>
                 <label>Profile photo URL<input type="url" value={profileForm.avatarUrl} onChange={e=>setProfileForm(v=>({...v,avatarUrl:e.target.value}))} placeholder="https://…"/></label>
