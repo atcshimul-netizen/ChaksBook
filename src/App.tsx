@@ -3,7 +3,7 @@ import { Coffee, Users, ShieldCheck, Mail, LockKeyhole, UserRound, CheckCircle2 
 
 type AdminOverview = { counts: { pendingPosts: number; pendingMemberships: number; unresolvedReports: number }; recentActivity: Array<{ id: number; action_type: string; target_type: string; target_id: number; created_at: string; actor_name: string | null }> };
 type ActivityEntry = { id: number; action_type: string; target_type: string; target_id: number; created_at: string; actor_name: string | null };
-type FeedPost = { id:number; body:string|null; isPinned:boolean; isFeatured:boolean; isAnnouncement:boolean; commentsLocked:boolean; publishedAt:string|null; author:{id:number;name:string;avatarUrl:string|null}; commentCount:number; reactionCount:number; photos:string[] };
+type FeedPost = { id:number; body:string|null; isPinned:boolean; isFeatured:boolean; isAnnouncement:boolean; commentsLocked:boolean; publishedAt:string|null; author:{id:number;username:string;name:string;avatarUrl:string|null}; commentCount:number; reactionCount:number; photos:string[] };
 type PendingPost = { id:number; body:string; created_at:string; author_name:string };
 type MembershipRequest = { request_id: number; user_id: number; display_name: string; email: string; requested_at: string };
 
@@ -376,7 +376,7 @@ export default function App() {
                   {!feedBusy && feedPosts.length === 0 && <div className="empty-feed"><Coffee size={28}/><strong>{language === 'bn' ? 'এখনো কোনো পোস্ট নেই' : 'No posts yet'}</strong><span>{language === 'bn' ? 'অনুমোদিত পোস্ট এখানে দেখা যাবে।' : 'Approved posts will appear here.'}</span></div>}
                   {feedPosts.map(post => <article className="post-card" key={post.id}>
                     {(post.isAnnouncement || post.isFeatured || post.isPinned) && <div className="post-label">{post.isAnnouncement ? (language === 'bn' ? 'ঘোষণা' : 'Announcement') : post.isFeatured ? 'Featured' : (language === 'bn' ? 'পিন করা পোস্ট' : 'Pinned post')}</div>}
-                    <div className="post-author"><div className="post-avatar">{post.author.avatarUrl ? <img src={post.author.avatarUrl} alt=""/> : post.author.name.slice(0,1)}</div><div><strong>{post.author.name}</strong><small>{post.publishedAt ? new Date(post.publishedAt).toLocaleString(language === 'bn' ? 'bn-BD' : 'en-GB') : ''}</small></div></div>
+                    <div className="post-author"><div className="post-avatar">{post.author.avatarUrl ? <img src={post.author.avatarUrl} alt=""/> : post.author.name.slice(0,1)}</div><div><button className="post-author-link" onClick={() => { setProfileUsername(post.author.username); setMode('profile'); }}>{post.author.name}</button><small>{post.publishedAt ? new Date(post.publishedAt).toLocaleString(language === 'bn' ? 'bn-BD' : 'en-GB') : ''}</small></div></div>
                     {post.body && <p className="post-body">{post.body}</p>}
                     {post.photos.length > 0 && <div className={post.photos.length > 1 ? 'post-photos multi' : 'post-photos'}>{post.photos.map((photo,index) => <img key={index} src={photo} alt="Post attachment"/>)}</div>}
                     <div className="post-stats"><span>👍 {post.reactionCount.toLocaleString()} {language === 'bn' ? 'রিঅ্যাকশন' : 'reactions'}</span><span>{post.commentCount.toLocaleString()} {language === 'bn' ? 'মন্তব্য' : 'comments'}</span></div>
