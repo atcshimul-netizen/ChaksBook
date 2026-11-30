@@ -383,9 +383,17 @@ export default function App() {
       const post=feedPosts.find(p=>p.id===item.entity_id);
       if(post) openComments(post);
       else setMode('home');
-    } else if(item.entity_type==='comment') {
-      const comment=comments.find(c=>c.id===item.entity_id);
-      if(comment) { const post=feedPosts.find(p=>p.id===commentPost?.id); if(post) openComments(post); }
+    } else if(item.entity_type==='comment' && item.entity_id) {
+      try {
+        const response=await fetch('/api/comments/'+item.entity_id+'/context',{credentials:'include'});
+        const data=await response.json();
+        if(response.ok) {
+          setMode('home');
+          const post=feedPosts.find(p=>p.id===data.postId);
+          if(post) openComments(post);
+          else setMessage(language==='bn'?'সংশ্লিষ্ট পোস্টটি ফিডে পাওয়া যায়নি।':'The related post is not currently in the loaded feed.');
+        }
+      } catch { setError(language==='bn'?'মন্তব্যটি খোলা যায়নি।':'Could not open this comment.'); }
     }
   }
 
