@@ -94,7 +94,7 @@ router.post('/posts/:postId/comments', async (req,res) => {
     type='reply';
   }
   const [result]=await pool.execute(
-    'INSERT INTO comments (post_id,author_id,parent_id,body,status) VALUES (?,?,?,?\'published\')',
+    "INSERT INTO comments (post_id,author_id,parent_id,body,status) VALUES (?,?,?,?, 'published')",
     [postId,user.id,parentId,body]
   );
   if(recipientId!==user.id) {
