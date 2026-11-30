@@ -50,6 +50,38 @@ router.get('/overview', async (req, res) => {
   });
 });
 
+router.get('/posts/pending', async (_req, res) => {
+  const [rows] = await getDatabasePool().query(
+    `SELECT p.id, p.body, p.created_at, u.id AS author_id, u.display_name AS author_name
+     FROM posts p JOIN users u ON u.id = p.author_id
+     WHERE p.status = 'pending' AND p.deleted_at IS NULL
+     ORDER BY p.created_at ASC LIMIT 100`
+  );
+  return res.json({ posts: rows });
+});
+
+router.post('/posts/:id/decision', async (req, res) => {
+  const postId = Number(req.params.id);
+  const decision = req.body?.decision;
+  const feedback = String(req.body?.feedback || '').trim().slice(0, 1000);
+  if (!Number.isSafeInteger(postId) || postId < 1 || !['approve', 'reject'].includes(decision)) return res.status(400).json({ error: 'অনুরোধটি সঠিক নয়।' });
+  if (decision === 'reject' && !feedback) return res.status(400).json({ error: 'প্রত্যাখ্যানের কারণ লিখুন।' });
+  const connection = await getDatabasePool().getConnection();
+  try {
+    await connection.beginTransaction();
+    const [rows] = await connection.execute("SELECT id, author_id FROM posts WHERE id = ? AND status = 'pending' AND deleted_at IS NULL FOR UPDATE", [postId]);
+    if (!rows.length) { await connection.rollback(); return res.status(404).json({ error: 'অপেক্ষমাণ পোস্টটি পাওয়া যায়নি।' }); }
+    const post = rows[0];
+    const nextStatus = decision === 'approve' ? 'published' : 'rejected';
+    await connection.execute('UPDATE posts SET status = ?, published_at = ? WHERE id = ?', [nextStatus, decision === 'approve' ? new Date() : null, postId]);
+    await connection.execute('INSERT INTO moderation_actions (actor_id, action_type, target_type, target_id, details) VALUES (?, ?, \'post\', ?, ?)', [req.staff.id, decision === 'approve' ? 'post_approved' : 'post_rejected', postId, JSON.stringify({ feedback: feedback || null })]);
+    const notification = decision === 'approve' ? 'আপনার পোস্টটি অনুমোদিত হয়েছে।' : 'আপনার পোস্টটি প্রত্যাখ্যান করা হয়েছে: ' + feedback;
+    await connection.execute('INSERT INTO notifications (recipient_id, actor_id, type, entity_type, entity_id, message) VALUES (?, ?, ?, \'post\', ?, ?)', [post.author_id, req.staff.id, decision === 'approve' ? 'post_approved' : 'post_rejected', postId, notification]);
+    await connection.commit();
+    return res.json({ message: decision === 'approve' ? 'পোস্টটি প্রকাশ করা হয়েছে।' : 'পোস্টটি প্রত্যাখ্যান করা হয়েছে।' });
+  } catch (error) { await connection.rollback(); throw error; }
+  finally { connection.release(); }
+});
 router.get('/membership-requests', async (_req, res) => {
   const [rows] = await getDatabasePool().query(
     `SELECT mr.id AS request_id, mr.created_at AS requested_at,
