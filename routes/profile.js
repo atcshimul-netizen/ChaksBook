@@ -4,7 +4,8 @@ import { getDatabasePool } from '../db.js';
 
 const router = Router();
 const hash = value => createHash('sha256').update(value).digest('hex');
-const usernamePattern = /^[a-zA-Z0-9._]{3,30}$/;\nconst reservedUsernames = new Set(['me','admin','login','join','dashboard','account','verify-email']);
+const usernamePattern = /^[a-zA-Z0-9._]{3,30}$/;
+const reservedUsernames = new Set(['me','admin','login','join','dashboard','account','verify-email']);
 
 async function getSessionUser(req) {
   const raw = req.cookies?.chaksbook_session;
