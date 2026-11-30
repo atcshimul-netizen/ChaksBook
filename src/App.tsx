@@ -4,6 +4,7 @@ import { Coffee, Users, ShieldCheck, Mail, LockKeyhole, UserRound, CheckCircle2 
 type AdminOverview = { counts: { pendingPosts: number; pendingMemberships: number; unresolvedReports: number }; recentActivity: Array<{ id: number; action_type: string; target_type: string; target_id: number; created_at: string; actor_name: string | null }> };
 type ActivityEntry = { id: number; action_type: string; target_type: string; target_id: number; created_at: string; actor_name: string | null };
 type FeedPost = { id:number; body:string|null; isPinned:boolean; isFeatured:boolean; isAnnouncement:boolean; commentsLocked:boolean; publishedAt:string|null; author:{id:number;name:string;avatarUrl:string|null}; commentCount:number; reactionCount:number; photos:string[] };
+type PendingPost = { id:number; body:string; created_at:string; author_name:string };
 type MembershipRequest = { request_id: number; user_id: number; display_name: string; email: string; requested_at: string };
 
 type User = {
@@ -35,9 +36,10 @@ export default function App() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [user, setUser] = useState<User | null>(null);
-  const [adminTab, setAdminTab] = useState<'overview' | 'members' | 'activity'>('overview');
+  const [adminTab, setAdminTab] = useState<'overview' | 'posts' | 'members' | 'activity'>('overview');
   const [overview, setOverview] = useState<AdminOverview | null>(null);
   const [requests, setRequests] = useState<MembershipRequest[]>([]);
+  const [pendingPosts, setPendingPosts] = useState<PendingPost[]>([]);
   const [activityRows, setActivityRows] = useState<ActivityEntry[]>([]);
   const [adminBusy, setAdminBusy] = useState(false);
   const [adminError, setAdminError] = useState('');
@@ -90,6 +92,12 @@ export default function App() {
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || 'ড্যাশবোর্ড লোড করা যায়নি।');
         setOverview(data);
+        if (adminTab === 'posts') {
+          const postResponse = await fetch('/api/admin/posts/pending', { credentials: 'include' });
+          const postData = await postResponse.json();
+          if (!postResponse.ok) throw new Error(postData.error || 'পোস্ট লোড করা যায়নি।');
+          setPendingPosts(postData.posts);
+        }
         if (adminTab === 'members') {
           const memberResponse = await fetch('/api/admin/membership-requests', { credentials: 'include' });
           const memberData = await memberResponse.json();
@@ -111,6 +119,24 @@ export default function App() {
     load();
   }, [mode, adminTab]);
 
+  async function decidePost(postId: number, decision: 'approve' | 'reject') {
+    const feedback = decision === 'reject' ? window.prompt('পোস্ট প্রত্যাখ্যানের কারণ লিখুন:') : '';
+    if (decision === 'reject' && !feedback?.trim()) return;
+    setAdminBusy(true); setAdminError('');
+    try {
+      const response = await fetch('/api/admin/posts/' + postId + '/decision', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ decision, feedback }) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'সিদ্ধান্ত সংরক্ষণ করা যায়নি।');
+      setMessage(data.message);
+      const queue = await fetch('/api/admin/posts/pending', { credentials: 'include' });
+      if (queue.ok) setPendingPosts((await queue.json()).posts);
+      const summary = await fetch('/api/admin/overview', { credentials: 'include' });
+      if (summary.ok) setOverview(await summary.json());
+      const feed = await fetch('/api/feed?sort=' + feedSort);
+      if (feed.ok) setFeedPosts((await feed.json()).posts);
+    } catch (err) { setAdminError(err instanceof Error ? err.message : 'একটি সমস্যা হয়েছে।'); }
+    finally { setAdminBusy(false); }
+  }
   async function decideMembership(requestId: number, decision: 'approve' | 'reject') {
     const reason = decision === 'reject' ? window.prompt('আবেদন প্রত্যাখ্যানের কারণ লিখুন:') : '';
     if (decision === 'reject' && !reason?.trim()) return;
@@ -286,6 +312,7 @@ export default function App() {
               </div>
               <nav className="admin-tabs">
                 <button className={adminTab === 'overview' ? 'selected' : ''} onClick={() => { setAdminTab('overview'); setMessage(''); }}>{language === 'bn' ? 'ওভারভিউ' : 'Overview'}</button>
+                <button className={adminTab === 'posts' ? 'selected' : ''} onClick={() => { setAdminTab('posts'); setMessage(''); }}>{language === 'bn' ? 'পোস্ট' : 'Posts'}</button>
                 <button className={adminTab === 'members' ? 'selected' : ''} onClick={() => { setAdminTab('members'); setMessage(''); }}>{language === 'bn' ? 'সদস্যপদ অনুরোধ' : 'Membership Requests'}</button>
                 <button className={adminTab === 'activity' ? 'selected' : ''} onClick={() => { setAdminTab('activity'); setMessage(''); }}>{language === 'bn' ? 'অ্যাক্টিভিটি লগ' : 'Activity Log'}</button>
               </nav>
@@ -302,6 +329,7 @@ export default function App() {
                   <div className="admin-panel"><h3>{language === 'bn' ? 'সাম্প্রতিক মডারেশন কার্যক্রম' : 'Recent Moderation Activity'}</h3>{overview.recentActivity.length ? overview.recentActivity.map(item => <div className="activity-row" key={item.id}><strong>{item.actor_name || 'System'}</strong><span>{item.action_type.replaceAll('_',' ')}</span><small>{new Date(item.created_at).toLocaleString()}</small></div>) : <p className="admin-muted">{language === 'bn' ? 'এখনো কোনো কার্যক্রম নেই।' : 'No activity yet.'}</p>}</div>
                 </>
               )}
+              {adminTab === 'posts' && <div className="admin-panel"><h3>{language === 'bn' ? 'অনুমোদনের অপেক্ষায় থাকা পোস্ট' : 'Pending Posts'}</h3>{pendingPosts.length ? pendingPosts.map(post => <div className="pending-post-row" key={post.id}><strong>{post.author_name}</strong><p>{post.body}</p><small>{new Date(post.created_at).toLocaleString()}</small><div className="request-actions"><button disabled={adminBusy} onClick={() => decidePost(post.id, 'approve')}>{language === 'bn' ? 'অনুমোদন ও প্রকাশ' : 'Approve & Publish'}</button><button className="reject-button" disabled={adminBusy} onClick={() => decidePost(post.id, 'reject')}>{language === 'bn' ? 'প্রত্যাখ্যান' : 'Decline'}</button></div></div>) : <p className="admin-muted">{language === 'bn' ? 'এখন কোনো পোস্ট অনুমোদনের অপেক্ষায় নেই।' : 'No posts are waiting for approval.'}</p>}</div>}
               {adminTab === 'members' && (
                 <div className="admin-panel"><h3>{language === 'bn' ? 'সদস্যপদ অনুরোধ' : 'Membership Requests'}</h3>{requests.length ? requests.map(item => <div className="request-row" key={item.request_id}><div className="request-person"><strong>{item.display_name}</strong><span>{item.email}</span><small>{new Date(item.requested_at).toLocaleDateString()}</small></div><div className="request-actions"><button disabled={adminBusy} onClick={() => decideMembership(item.request_id, 'approve')}>{language === 'bn' ? 'অনুমোদন' : 'Approve'}</button><button className="reject-button" disabled={adminBusy} onClick={() => decideMembership(item.request_id, 'reject')}>{language === 'bn' ? 'প্রত্যাখ্যান' : 'Decline'}</button></div></div>) : <p className="admin-muted">{language === 'bn' ? 'এখন কোনো অপেক্ষমাণ যাচাইকৃত আবেদন নেই।' : 'No verified membership requests are waiting for approval.'}</p>}</div>
               )}
