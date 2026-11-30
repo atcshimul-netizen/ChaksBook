@@ -1,11 +1,20 @@
 import { Router } from 'express';
+import { createHash } from 'node:crypto';
 import { getDatabasePool } from '../db.js';
+
+const hash = value => createHash('sha256').update(value).digest('hex');
 
 const router = Router();
 
 router.get('/', async (req, res) => {
   const pool = getDatabasePool();
   const sort = req.query.sort === 'newest' ? 'newest' : 'relevant';
+  const rawSession = req.cookies?.chaksbook_session;
+  let viewerId = 0;
+  if (rawSession) {
+    const [viewer] = await pool.execute('SELECT user_id FROM user_sessions WHERE token_hash=? AND expires_at>UTC_TIMESTAMP() LIMIT 1', [hash(rawSession)]);
+    viewerId = viewer[0]?.user_id || 0;
+  }
   const order = sort === 'newest'
     ? 'p.is_pinned DESC, p.published_at DESC, p.id DESC'
     : 'p.is_pinned DESC, p.is_featured DESC, p.published_at DESC, p.id DESC';
@@ -14,10 +23,11 @@ router.get('/', async (req, res) => {
             p.comments_locked, p.published_at, p.created_at,
             u.id AS author_id, u.username AS author_username, u.display_name AS author_name, u.avatar_url AS author_avatar,
             (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id AND c.status = 'published') AS comment_count,
-            (SELECT COUNT(*) FROM post_reactions pr WHERE pr.post_id = p.id) AS reaction_count
+            (SELECT COUNT(*) FROM post_reactions pr WHERE pr.post_id = p.id) AS reaction_count,
+            (SELECT pr.reaction FROM post_reactions pr WHERE pr.post_id = p.id AND pr.user_id = ? LIMIT 1) AS my_reaction
      FROM posts p JOIN users u ON u.id = p.author_id
      WHERE p.status = 'published' AND p.deleted_at IS NULL AND u.deleted_at IS NULL
-     ORDER BY ${order} LIMIT 30`
+     ORDER BY ${order} LIMIT 30`, [viewerId]
   );
   const ids = posts.map(p => p.id);
   let attachments = [];
@@ -43,7 +53,7 @@ router.get('/', async (req, res) => {
       isFeatured: Boolean(p.is_featured), isAnnouncement: Boolean(p.is_announcement),
       commentsLocked: Boolean(p.comments_locked), publishedAt: p.published_at,
       author: { id: p.author_id, username: p.author_username, name: p.author_name, avatarUrl: p.author_avatar },
-      commentCount: Number(p.comment_count), reactionCount: Number(p.reaction_count),
+      commentCount: Number(p.comment_count), reactionCount: Number(p.reaction_count), myReaction: p.my_reaction || null,
       photos: byPost.get(p.id) || []
     })),
     memberCount: Number(memberCount[0].total)
