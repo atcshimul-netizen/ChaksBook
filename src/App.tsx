@@ -68,7 +68,7 @@ export default function App() {
         if (!response.ok) return;
         const data = await response.json();
         setUser(data.user);
-        setMode('account');
+        setMode('home');
       })
       .catch(() => undefined);
   }, []);
@@ -169,7 +169,7 @@ export default function App() {
     try {
       await fetch(`${API}/logout`, { method: 'POST', credentials: 'include' });
       setUser(null);
-      setMode('login');
+      setMode('home');
       setMessage('আপনি লগআউট করেছেন।');
     } finally {
       setBusy(false);
