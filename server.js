@@ -3,6 +3,7 @@ import cookieParser from 'cookie-parser';
 import authRoutes from './routes/auth.js';
 import setupRoutes from './routes/setup.js';
 import adminRoutes from './routes/admin.js';
+import feedRoutes from './routes/feed.js';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { getDatabasePool, isDatabaseConfigured } from './db.js';
@@ -22,6 +23,7 @@ app.use(cookieParser());
 app.use('/api/auth', authRoutes);
 app.use('/api/setup', setupRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/feed', feedRoutes);
 
 app.get('/api/health', async (_req, res) => {
   const base = {
