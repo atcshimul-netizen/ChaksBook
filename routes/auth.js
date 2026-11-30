@@ -32,6 +32,7 @@ function publicUser(row) {
     id: row.id,
     displayName: row.display_name,
     email: row.email,
+    username: row.username,
     avatarUrl: row.avatar_url,
     language: row.preferred_language,
     accountStatus: row.account_status,
@@ -71,8 +72,8 @@ router.post('/register', authLimiter, async (req, res) => {
 
     const passwordHash = await bcrypt.hash(password, 12);
     const [result] = await connection.execute(
-      'INSERT INTO users (email, password_hash, display_name, account_status, role, preferred_language) VALUES (?, ?, ?, \'pending\', \'member\', \'bn\')',
-      [email, passwordHash, displayName]
+      'INSERT INTO users (email, password_hash, display_name, username, account_status, role, preferred_language) VALUES (?, ?, ?, ?, \'pending\', \'member\', \'bn\')',
+      [email, passwordHash, displayName, 'member' + randomBytes(4).toString('hex')]
     );
     userId = result.insertId;
     await connection.execute(
@@ -163,7 +164,7 @@ router.post('/login', authLimiter, async (req, res) => {
 
   const pool = getDatabasePool();
   const [rows] = await pool.execute(
-    'SELECT id, email, password_hash, display_name, avatar_url, preferred_language, account_status, role, email_verified_at FROM users WHERE email = ? AND deleted_at IS NULL LIMIT 1',
+    'SELECT id, email, password_hash, display_name, username, avatar_url, preferred_language, account_status, role, email_verified_at FROM users WHERE email = ? AND deleted_at IS NULL LIMIT 1',
     [email]
   );
   const user = rows[0];
@@ -204,7 +205,7 @@ router.get('/me', async (req, res) => {
   const rawSession = req.cookies?.chaksbook_session;
   if (!rawSession) return res.status(401).json({ error: 'লগইন করা নেই।' });
   const [rows] = await getDatabasePool().execute(
-    `SELECT u.id, u.display_name, u.email, u.avatar_url, u.preferred_language,
+    `SELECT u.id, u.display_name, u.username, u.email, u.avatar_url, u.preferred_language,
             u.account_status, u.role, u.email_verified_at
      FROM user_sessions s JOIN users u ON u.id = s.user_id
      WHERE s.token_hash = ? AND s.expires_at > UTC_TIMESTAMP() AND u.deleted_at IS NULL
