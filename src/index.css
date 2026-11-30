@@ -582,7 +582,7 @@ body { background:#f0f2f5; color:#1c1e21; }
   .feed-toolbar h2 { display:none; }
   .feed-toolbar .sort-switch { width:100%; display:grid; grid-template-columns:1fr 1fr; gap:4px; }
   .feed-toolbar .sort-switch button { min-height:36px; font-size:12px; }
-  .reaction-picker { left:50%; bottom:calc(100% + 8px); grid-auto-columns:minmax(0,1fr); grid-template-columns:repeat(6,minmax(0,1fr)); width:min(340px,calc(100vw - 24px)); gap:2px; padding:8px 7px; border-radius:28px; }
+  .reaction-picker { left:0; transform:none; bottom:calc(100% + 8px); grid-auto-columns:minmax(0,1fr); grid-template-columns:repeat(6,minmax(0,1fr)); width:min(340px,calc(100vw - 32px)); gap:2px; padding:8px 7px; border-radius:28px; }
   .reaction-picker button { width:100%; height:42px; font-size:29px; }
   .post-actions { grid-template-columns:repeat(3,minmax(0,1fr)); }
   .post-actions>button,.reaction-control>button { min-width:0; padding-left:2px; padding-right:2px; font-size:11px; }
