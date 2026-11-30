@@ -11,7 +11,7 @@ export async function runMemberProfilesMigration() {
   if (rows.length) return { applied: false, version: VERSION };
   const directory = dirname(fileURLToPath(import.meta.url));
   const sql = await readFile(resolve(directory, '003_member_profiles.sql'), 'utf8');
-  const statements = sql.replace(/^\\s*--.*$/gm, '').split(';').map(s => s.trim()).filter(Boolean);
+  const statements = sql.replace(/^\s*--.*$/gm, '').split(';').map(s => s.trim()).filter(Boolean);
   const connection = await pool.getConnection();
   try {
     for (const statement of statements) await connection.query(statement);
