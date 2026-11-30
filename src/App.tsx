@@ -45,6 +45,8 @@ export default function App() {
   const [memberCount, setMemberCount] = useState(0);
   const [feedSort, setFeedSort] = useState<'relevant' | 'newest'>('relevant');
   const [feedBusy, setFeedBusy] = useState(false);
+  const [composerOpen, setComposerOpen] = useState(false);
+  const [postDraft, setPostDraft] = useState('');
 
   const verificationToken = new URLSearchParams(window.location.search).get('token');
 
@@ -150,6 +152,23 @@ export default function App() {
       .finally(() => setFeedBusy(false));
   }, [mode, feedSort]);
 
+  async function submitPost(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true); setError(''); setMessage('');
+    try {
+      const response = await fetch('/api/posts', {
+        method: 'POST', credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ body: postDraft })
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'পোস্ট জমা দেওয়া যায়নি।');
+      setPostDraft(''); setComposerOpen(false); setMessage(data.message);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'একটি সমস্যা হয়েছে।');
+    } finally { setBusy(false); }
+  }
+
   async function submit(event: FormEvent) {
     event.preventDefault();
     setBusy(true);
@@ -236,7 +255,7 @@ export default function App() {
                 </aside>
                 <section className="group-feed">
                   <div className="feed-toolbar"><h2>{language === 'bn' ? 'পোস্ট' : 'Posts'}</h2><div className="sort-switch"><button className={feedSort === 'relevant' ? 'active' : ''} onClick={() => setFeedSort('relevant')}>{language === 'bn' ? 'প্রাসঙ্গিক' : 'Most Relevant'}</button><button className={feedSort === 'newest' ? 'active' : ''} onClick={() => setFeedSort('newest')}>{language === 'bn' ? 'সাম্প্রতিক' : 'Newest'}</button></div></div>
-                  {user?.accountStatus === 'active' ? <button className="create-post" onClick={() => setMessage(language === 'bn' ? 'পোস্ট তৈরির সুবিধা পরবর্তী ধাপে যুক্ত হবে।' : 'Post creation is coming in the next step.')}><div className="mini-avatar">{user.displayName.slice(0,1)}</div><span>{language === 'bn' ? 'আপনার মনে কী আছে?' : 'What’s on your mind?'}</span></button> : <div className="visitor-note"><span>{language === 'bn' ? 'কমিউনিটিতে পোস্ট করতে যোগ দিন।' : 'Join the community to create posts.'}</span><button onClick={() => setMode('register')}>{language === 'bn' ? 'যোগ দিন' : 'Join'}</button></div>}
+                  {user?.accountStatus === 'active' ? <><button className="create-post" onClick={() => setComposerOpen(true)}><div className="mini-avatar">{user.displayName.slice(0,1)}</div><span>{language === 'bn' ? 'আপনার মনে কী আছে?' : 'What’s on your mind?'}</span></button>{composerOpen && <form className="post-composer" onSubmit={submitPost}><textarea value={postDraft} onChange={event => setPostDraft(event.target.value)} maxLength={10000} placeholder={language === 'bn' ? 'আপনার পোস্ট লিখুন…' : 'Write your post…'} required/><div className="composer-footer"><small>{postDraft.length.toLocaleString()} / 10,000</small><button type="button" className="login-link" onClick={() => {setComposerOpen(false);setPostDraft('');}}>{language === 'bn' ? 'বাতিল' : 'Cancel'}</button><button type="submit" className="join-button" disabled={busy || !postDraft.trim()}>{busy ? '…' : (language === 'bn' ? 'পোস্ট জমা দিন' : 'Submit post')}</button></div><small className="composer-hint">{language === 'bn' ? 'প্রতিটি পোস্ট প্রকাশের আগে মডারেটর অনুমোদন করবেন।' : 'Every post is reviewed before publication.'}</small></form>}</> : <div className="visitor-note"><span>{language === 'bn' ? 'কমিউনিটিতে পোস্ট করতে যোগ দিন।' : 'Join the community to create posts.'}</span><button onClick={() => setMode('register')}>{language === 'bn' ? 'যোগ দিন' : 'Join'}</button></div>}
                   {feedBusy && <div className="empty-feed">{language === 'bn' ? 'পোস্ট লোড হচ্ছে…' : 'Loading posts…'}</div>}
                   {!feedBusy && feedPosts.length === 0 && <div className="empty-feed"><Coffee size={28}/><strong>{language === 'bn' ? 'এখনো কোনো পোস্ট নেই' : 'No posts yet'}</strong><span>{language === 'bn' ? 'অনুমোদিত পোস্ট এখানে দেখা যাবে।' : 'Approved posts will appear here.'}</span></div>}
                   {feedPosts.map(post => <article className="post-card" key={post.id}>
