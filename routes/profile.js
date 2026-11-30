@@ -4,7 +4,7 @@ import { getDatabasePool } from '../db.js';
 
 const router = Router();
 const hash = value => createHash('sha256').update(value).digest('hex');
-const usernamePattern = /^[a-zA-Z0-9_]{3,30}$/;
+const usernamePattern = /^[a-zA-Z0-9._]{3,30}$/;\nconst reservedUsernames = new Set(['me','admin','login','join','dashboard','account','verify-email']);
 
 async function getSessionUser(req) {
   const raw = req.cookies?.chaksbook_session;
@@ -53,7 +53,7 @@ router.patch('/me', async (req, res) => {
   const website = String(req.body?.website || '').trim();
   const avatarUrl = String(req.body?.avatarUrl || '').trim();
   const coverUrl = String(req.body?.coverUrl || '').trim();
-  if (!usernamePattern.test(username)) return res.status(400).json({ error: 'Username must be 3–30 characters and contain only letters, numbers or underscores.' });
+  if (!usernamePattern.test(username) || reservedUsernames.has(username)) return res.status(400).json({ error: 'Choose a username with 3–30 letters, numbers, dots or underscores. This username may be reserved.' });
   if (displayName.length < 2 || displayName.length > 80) return res.status(400).json({ error: 'নাম ২ থেকে ৮০ অক্ষরের মধ্যে হতে হবে।' });
   if (bio.length > 500 || location.length > 120 || website.length > 255) return res.status(400).json({ error: 'প্রোফাইলের কোনো তথ্য নির্ধারিত সীমা ছাড়িয়েছে।' });
   for (const url of [avatarUrl, coverUrl]) {
