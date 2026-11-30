@@ -3,7 +3,8 @@ import { Coffee, Users, ShieldCheck, Mail, LockKeyhole, UserRound, CheckCircle2 
 
 type AdminOverview = { counts: { pendingPosts: number; pendingMemberships: number; unresolvedReports: number }; recentActivity: Array<{ id: number; action_type: string; target_type: string; target_id: number; created_at: string; actor_name: string | null }> };
 type ActivityEntry = { id: number; action_type: string; target_type: string; target_id: number; created_at: string; actor_name: string | null };
-type FeedPost = { id:number; body:string|null; isPinned:boolean; isFeatured:boolean; isAnnouncement:boolean; commentsLocked:boolean; publishedAt:string|null; author:{id:number;username:string;name:string;avatarUrl:string|null}; commentCount:number; reactionCount:number; photos:string[] };
+type FeedPost = { id:number; body:string|null; isPinned:boolean; isFeatured:boolean; isAnnouncement:boolean; commentsLocked:boolean; publishedAt:string|null; author:{id:number;username:string;name:string;avatarUrl:string|null}; commentCount:number; reactionCount:number; myReaction:string|null; photos:string[] };
+type CommentItem = { id:number; parentId:number|null; body:string; createdAt:string; edited:boolean; author:{id:number;username:string;name:string;avatarUrl:string|null}; reactionCount:number; myReaction:string|null };
 type PendingPost = { id:number; body:string; created_at:string; author_name:string };
 type MembershipRequest = { request_id: number; user_id: number; display_name: string; email: string; requested_at: string };
 
@@ -68,6 +69,12 @@ export default function App() {
   const [feedBusy, setFeedBusy] = useState(false);
   const [composerOpen, setComposerOpen] = useState(false);
   const [postDraft, setPostDraft] = useState('');
+  const [commentPost, setCommentPost] = useState<FeedPost | null>(null);
+  const [comments, setComments] = useState<CommentItem[]>([]);
+  const [commentDraft, setCommentDraft] = useState('');
+  const [commentBusy, setCommentBusy] = useState(false);
+  const [replyTo, setReplyTo] = useState<CommentItem | null>(null);
+  const [reactionMenu, setReactionMenu] = useState<number | null>(null);
 
   const verificationToken = new URLSearchParams(window.location.search).get('token');
 
@@ -268,6 +275,20 @@ export default function App() {
       .finally(() => setFeedBusy(false));
   }, [mode, feedSort]);
 
+  const reactionChoices = [{value:'like',label:'Like',emoji:'👍'},{value:'love',label:'Love',emoji:'❤️'},{value:'haha',label:'Haha',emoji:'😂'},{value:'wow',label:'Wow',emoji:'😮'},{value:'sad',label:'Sad',emoji:'😢'},{value:'angry',label:'Angry',emoji:'😡'}];
+  async function choosePostReaction(postId:number,reaction:string|null) {
+    if (!user || user.accountStatus !== 'active') { setMode('login'); return; }
+    setReactionMenu(null);
+    try { const response=await fetch('/api/posts/'+postId+'/reaction',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({reaction})}); const data=await response.json(); if(!response.ok) throw new Error(data.error||'Reaction failed.'); setFeedPosts(rows=>rows.map(p=>p.id===postId?{...p,myReaction:data.reaction,reactionCount:data.reactionCount}:p)); } catch(err) { setError(err instanceof Error?err.message:'Reaction failed.'); }
+  }
+  async function openComments(post:FeedPost) {
+    setCommentPost(post); setComments([]); setCommentDraft(''); setReplyTo(null);
+    try { const response=await fetch('/api/posts/'+post.id+'/comments',{credentials:'include'}); const data=await response.json(); if(!response.ok) throw new Error(data.error||'Comments could not be loaded.'); setComments(data.comments); } catch(err) { setError(err instanceof Error?err.message:'Comments could not be loaded.'); }
+  }
+  async function submitComment(event:FormEvent) {
+    event.preventDefault(); if(!commentPost||!commentDraft.trim()) return; setCommentBusy(true);
+    try { const response=await fetch('/api/posts/'+commentPost.id+'/comments',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({body:commentDraft,parentId:replyTo?.id??null})}); const data=await response.json(); if(!response.ok) throw new Error(data.error||'Comment could not be sent.'); setComments(rows=>[...rows,data.comment]); setCommentDraft(''); setReplyTo(null); setFeedPosts(rows=>rows.map(p=>p.id===commentPost.id?{...p,commentCount:p.commentCount+1}:p)); } catch(err) { setError(err instanceof Error?err.message:'Comment could not be sent.'); } finally { setCommentBusy(false); }
+  }
   async function submitPost(event: FormEvent) {
     event.preventDefault();
     setBusy(true); setError(''); setMessage('');
@@ -379,11 +400,22 @@ export default function App() {
                     <div className="post-author"><div className="post-avatar">{post.author.avatarUrl ? <img src={post.author.avatarUrl} alt=""/> : post.author.name.slice(0,1)}</div><div><button className="post-author-link" onClick={() => { setProfileUsername(post.author.username); setMode('profile'); }}>{post.author.name}</button><small>{post.publishedAt ? new Date(post.publishedAt).toLocaleString(language === 'bn' ? 'bn-BD' : 'en-GB') : ''}</small></div></div>
                     {post.body && <p className="post-body">{post.body}</p>}
                     {post.photos.length > 0 && <div className={post.photos.length > 1 ? 'post-photos multi' : 'post-photos'}>{post.photos.map((photo,index) => <img key={index} src={photo} alt="Post attachment"/>)}</div>}
-                    <div className="post-stats"><span>👍 {post.reactionCount.toLocaleString()} {language === 'bn' ? 'রিঅ্যাকশন' : 'reactions'}</span><span>{post.commentCount.toLocaleString()} {language === 'bn' ? 'মন্তব্য' : 'comments'}</span></div>
-                    <div className="post-actions"><button disabled>👍 {language === 'bn' ? 'লাইক' : 'Like'}</button><button disabled>💬 {language === 'bn' ? 'মন্তব্য' : 'Comment'}</button><button disabled>↗ {language === 'bn' ? 'শেয়ার' : 'Share'}</button></div>
+                    <div className="post-stats"><span>{post.reactionCount.toLocaleString()} {language === 'bn' ? 'রিঅ্যাকশন' : 'reactions'}</span><button className="comment-count-link" onClick={()=>openComments(post)}>{post.commentCount.toLocaleString()} {language === 'bn' ? 'মন্তব্য' : 'comments'}</button></div>
+                    <div className="post-actions"><div className="reaction-control"><button className={post.myReaction?'reacted':''} onClick={()=>setReactionMenu(reactionMenu===post.id?null:post.id)}>{reactionChoices.find(r=>r.value===post.myReaction)?.emoji||'👍'} {post.myReaction|| (language==='bn'?'লাইক':'Like')}</button>{reactionMenu===post.id && <div className="reaction-picker">{reactionChoices.map(r=><button key={r.value} title={r.label} onClick={()=>choosePostReaction(post.id,r.value)}>{r.emoji}</button>)}{post.myReaction && <button title="Remove reaction" onClick={()=>choosePostReaction(post.id,null)}>×</button>}</div>}</div><button onClick={()=>openComments(post)}>💬 {language === 'bn' ? 'মন্তব্য' : 'Comment'}</button><button onClick={()=>{navigator.clipboard?.writeText(window.location.origin+'/#post-'+post.id);setMessage(language==='bn'?'পোস্টের লিংক কপি হয়েছে।':'Post link copied.');}}>↗ {language === 'bn' ? 'শেয়ার' : 'Share'}</button></div>
                   </article>)}
                 </section>
               </div>
+              {commentPost && <div className="comments-overlay" role="dialog" aria-modal="true" aria-label="Post comments"><div className="comments-sheet">
+                <header className="comments-header"><button onClick={()=>{setCommentPost(null);setReplyTo(null);}}>←</button><div><strong>{language==='bn'?'মন্তব্য':'Comments'}</strong><small>{commentPost.author.name} · {commentPost.commentCount}</small></div><button onClick={()=>setCommentPost(null)}>✕</button></header>
+                <div className="comments-post-context">{commentPost.body}</div><div className="comments-list">
+                  {comments.length===0 ? <p className="admin-muted">{language==='bn'?'এখনো কোনো মন্তব্য নেই।':'No comments yet.'}</p> : comments.filter(c=>!c.parentId).map(c=><div className="comment-thread" key={c.id}>
+                    <div className="comment-item"><div className="mini-avatar">{c.author.name.slice(0,1)}</div><div className="comment-bubble"><strong>{c.author.name}</strong><p>{c.body}</p><small>{new Date(c.createdAt).toLocaleString(language==='bn'?'bn-BD':'en-GB')}{c.edited?' · Edited':''}</small></div></div>
+                    <div className="comment-tools"><button onClick={()=>setReplyTo(c)}>{language==='bn'?'রিপ্লাই':'Reply'}</button><span>{c.reactionCount?('👍 '+c.reactionCount):''}</span></div>
+                    {comments.filter(reply=>reply.parentId===c.id).map(reply=><div className="comment-reply" key={reply.id}><div className="mini-avatar">{reply.author.name.slice(0,1)}</div><div className="comment-bubble"><strong>{reply.author.name}</strong><p>{reply.body}</p><small>{new Date(reply.createdAt).toLocaleString(language==='bn'?'bn-BD':'en-GB')}</small></div></div>)}
+                  </div>)}
+                </div>
+                {commentPost.commentsLocked ? <p className="comments-locked">{language==='bn'?'এই পোস্টে মন্তব্য বন্ধ রাখা হয়েছে।':'Comments are turned off.'}</p> : user?.accountStatus==='active' ? <form className="comment-composer" onSubmit={submitComment}>{replyTo && <div className="replying-to">{language==='bn'?'রিপ্লাই দিচ্ছেন':'Replying to'} {replyTo.author.name} <button type="button" onClick={()=>setReplyTo(null)}>×</button></div>}<textarea value={commentDraft} onChange={e=>setCommentDraft(e.target.value)} placeholder={language==='bn'?'মন্তব্য লিখুন…':'Write a comment…'} maxLength={5000}/><button type="submit" disabled={commentBusy||!commentDraft.trim()}>{commentBusy?'…':(language==='bn'?'পোস্ট করুন':'Comment')}</button></form> : <div className="comments-locked">{language==='bn'?'মন্তব্য করতে লগইন করুন।':'Log in to comment.'}<button onClick={()=>{setCommentPost(null);setMode('login');}}>Log in</button></div>}
+              </div></div>}
             </div>
           ) : mode === 'verify' ? (
             <div className="auth-result">
