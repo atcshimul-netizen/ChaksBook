@@ -198,7 +198,40 @@ export default function App() {
         </div>
 
         <section className="auth-card">
-          {mode === 'verify' ? (
+          {mode === 'home' ? (
+            <div className="group-page">
+              <section className="group-cover">
+                <div className="cover-art"><div className="cover-emblem"><Coffee size={42}/></div><span>CHAKSBOOK</span></div>
+                <div className="group-identity">
+                  <div className="group-avatar"><Coffee size={30}/></div>
+                  <div className="group-title"><h1>চা-খোর কল্যাণ সমিতি (চাকস)</h1><p>{language === 'bn' ? 'চা-খোরদের নিজস্ব অনলাইন কমিউনিটি' : 'The online community for tea lovers'}</p><small><Users size={14}/> {memberCount.toLocaleString()} {language === 'bn' ? 'জন সদস্য' : 'members'} · {language === 'bn' ? 'পাবলিক গ্রুপ' : 'Public group'}</small></div>
+                  <div className="group-actions"><button className="join-button" onClick={() => setMode(user ? 'account' : 'register')}>{user ? (language === 'bn' ? 'আপনার অ্যাকাউন্ট' : 'Your Account') : (language === 'bn' ? 'যোগ দিন' : 'Join Group')}</button><button className="login-link" onClick={() => setMode('login')}>{language === 'bn' ? 'লগইন' : 'Log In'}</button></div>
+                </div>
+                <nav className="group-nav"><button className="active">{language === 'bn' ? 'আলোচনা' : 'Discussion'}</button><button disabled>{language === 'bn' ? 'সদস্য' : 'Members'}</button><button disabled>{language === 'bn' ? 'মিডিয়া' : 'Media'}</button><button disabled>{language === 'bn' ? 'সম্পর্কে' : 'About'}</button></nav>
+              </section>
+              <div className="group-content">
+                <aside className="group-sidebar">
+                  <section className="side-card"><h3>{language === 'bn' ? 'গ্রুপ সম্পর্কে' : 'About'}</h3><p>{language === 'bn' ? 'চা, আড্ডা, গল্প আর ভালো লাগার মানুষের মিলনস্থল। চা-খোর কল্যাণ সমিতি (চাকস)-এর নিজস্ব অনলাইন কমিউনিটি।' : 'A place for tea, conversations, stories and good company. The official online community of Chakosh.'}</p><div className="side-meta"><Users size={16}/><span>{memberCount.toLocaleString()} {language === 'bn' ? 'জন সদস্য' : 'members'}</span></div><div className="side-meta"><ShieldCheck size={16}/><span>{language === 'bn' ? 'সবার জন্য উন্মুক্ত' : 'Public group'}</span></div></section>
+                  <section className="side-card"><h3>{language === 'bn' ? 'গ্রুপের নিয়ম' : 'Group Rules'}</h3><p>{language === 'bn' ? 'সদস্যদের জন্য প্রযোজ্য নিয়মাবলি এখানে প্রকাশ করা হবে।' : 'Community rules will be published here.'}</p></section>
+                  <p className="side-foot">ChaksBook · {language === 'bn' ? 'চাকস কমিউনিটির নিজস্ব প্ল্যাটফর্ম' : 'The home of the Chakosh community'}</p>
+                </aside>
+                <section className="group-feed">
+                  <div className="feed-toolbar"><h2>{language === 'bn' ? 'পোস্ট' : 'Posts'}</h2><div className="sort-switch"><button className={feedSort === 'relevant' ? 'active' : ''} onClick={() => setFeedSort('relevant')}>{language === 'bn' ? 'প্রাসঙ্গিক' : 'Most Relevant'}</button><button className={feedSort === 'newest' ? 'active' : ''} onClick={() => setFeedSort('newest')}>{language === 'bn' ? 'সাম্প্রতিক' : 'Newest'}</button></div></div>
+                  {user?.accountStatus === 'active' ? <button className="create-post" onClick={() => setMessage(language === 'bn' ? 'পোস্ট তৈরির সুবিধা পরবর্তী ধাপে যুক্ত হবে।' : 'Post creation is coming in the next step.')}><div className="mini-avatar">{user.displayName.slice(0,1)}</div><span>{language === 'bn' ? 'আপনার মনে কী আছে?' : 'What’s on your mind?'}</span></button> : <div className="visitor-note"><span>{language === 'bn' ? 'কমিউনিটিতে পোস্ট করতে যোগ দিন।' : 'Join the community to create posts.'}</span><button onClick={() => setMode('register')}>{language === 'bn' ? 'যোগ দিন' : 'Join'}</button></div>}
+                  {feedBusy && <div className="empty-feed">{language === 'bn' ? 'পোস্ট লোড হচ্ছে…' : 'Loading posts…'}</div>}
+                  {!feedBusy && feedPosts.length === 0 && <div className="empty-feed"><Coffee size={28}/><strong>{language === 'bn' ? 'এখনো কোনো পোস্ট নেই' : 'No posts yet'}</strong><span>{language === 'bn' ? 'অনুমোদিত পোস্ট এখানে দেখা যাবে।' : 'Approved posts will appear here.'}</span></div>}
+                  {feedPosts.map(post => <article className="post-card" key={post.id}>
+                    {(post.isAnnouncement || post.isFeatured || post.isPinned) && <div className="post-label">{post.isAnnouncement ? (language === 'bn' ? 'ঘোষণা' : 'Announcement') : post.isFeatured ? 'Featured' : (language === 'bn' ? 'পিন করা পোস্ট' : 'Pinned post')}</div>}
+                    <div className="post-author"><div className="post-avatar">{post.author.avatarUrl ? <img src={post.author.avatarUrl} alt=""/> : post.author.name.slice(0,1)}</div><div><strong>{post.author.name}</strong><small>{post.publishedAt ? new Date(post.publishedAt).toLocaleString(language === 'bn' ? 'bn-BD' : 'en-GB') : ''}</small></div></div>
+                    {post.body && <p className="post-body">{post.body}</p>}
+                    {post.photos.length > 0 && <div className={post.photos.length > 1 ? 'post-photos multi' : 'post-photos'}>{post.photos.map((photo,index) => <img key={index} src={photo} alt="Post attachment"/>)}</div>}
+                    <div className="post-stats"><span>👍 {post.reactionCount.toLocaleString()} {language === 'bn' ? 'রিঅ্যাকশন' : 'reactions'}</span><span>{post.commentCount.toLocaleString()} {language === 'bn' ? 'মন্তব্য' : 'comments'}</span></div>
+                    <div className="post-actions"><button disabled>👍 {language === 'bn' ? 'লাইক' : 'Like'}</button><button disabled>💬 {language === 'bn' ? 'মন্তব্য' : 'Comment'}</button><button disabled>↗ {language === 'bn' ? 'শেয়ার' : 'Share'}</button></div>
+                  </article>)}
+                </section>
+              </div>
+            </div>
+          ) : mode === 'verify' ? (
             <div className="auth-result">
               <span className="result-icon"><Mail size={23} /></span>
               <h2>{language === 'bn' ? 'ইমেইল যাচাই' : 'Email Verification'}</h2>
