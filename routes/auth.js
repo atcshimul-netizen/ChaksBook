@@ -213,6 +213,13 @@ router.get('/me', async (req, res) => {
     [hash(rawSession)]
   );
   if (!rows.length) return res.status(401).json({ error: 'সেশনটির মেয়াদ শেষ হয়েছে। আবার লগইন করুন।' });
+  // Rolling persistent session: activity renews the 30-day expiry. Sessions live in MySQL,
+  // not process memory, so restarting or deploying the web app does not invalidate them.
+  await getDatabasePool().execute(
+    'UPDATE user_sessions SET expires_at = DATE_ADD(UTC_TIMESTAMP(), INTERVAL 30 DAY), last_seen_at = UTC_TIMESTAMP() WHERE token_hash = ?',
+    [hash(rawSession)]
+  );
+  res.cookie('chaksbook_session', rawSession, cookieOptions);
   return res.json({ user: publicUser(rows[0]) });
 });
 
