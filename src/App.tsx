@@ -120,7 +120,6 @@ export default function App() {
         if (!response.ok) return;
         const data = await response.json();
         setUser(data.user);
-        setMode('home');
       })
       .catch(() => undefined);
   }, []);
