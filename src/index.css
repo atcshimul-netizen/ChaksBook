@@ -489,3 +489,27 @@ body { background:#f0f2f5; color:#1c1e21; }
  .auth-shell:has(.admin-dashboard) { width:100%; padding:0 0 28px; }
  .auth-shell:has(.admin-dashboard) .auth-card { border-radius:0; }
 }
+
+
+/* In-app notification centre */
+.header-tools { position:relative; }
+.notification-wrap { position:relative; }
+.notification-bell { position:relative; display:grid; place-items:center; width:40px; height:40px; border:0; border-radius:50%; background:#f0f2f5; color:#34473a; cursor:pointer; }
+.notification-bell:hover { background:#e4e6eb; }
+.notification-count { position:absolute; top:-3px; right:-4px; min-width:19px; height:19px; display:grid; place-items:center; padding:0 4px; border:2px solid #fff; border-radius:12px; background:#e41e3f; color:#fff; font:700 10px Arial,sans-serif; }
+.notification-popover { position:absolute; z-index:200; top:48px; right:0; width:min(390px,calc(100vw - 24px)); max-height:min(570px,75vh); display:flex; flex-direction:column; overflow:hidden; border:1px solid #e4e6eb; border-radius:10px; background:#fff; box-shadow:0 8px 28px #0002; }
+.notification-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:15px 16px; border-bottom:1px solid #e4e6eb; }
+.notification-heading strong { color:#1c1e21; font-size:17px; }
+.notification-heading button { border:0; background:transparent; color:#16834a; font:600 11px 'Hind Siliguri',sans-serif; cursor:pointer; }
+.notification-heading button:disabled { opacity:.45; cursor:default; }
+.notification-list { overflow:auto; padding:5px; }
+.notification-item { width:100%; display:flex; align-items:center; gap:10px; padding:11px 9px; border:0; border-radius:8px; background:#fff; text-align:left; cursor:pointer; }
+.notification-item:hover { background:#f0f2f5; }
+.notification-item.unread { background:#edf7f0; }
+.notification-avatar { flex:0 0 40px; width:40px; height:40px; display:grid; place-items:center; overflow:hidden; border-radius:50%; background:#e4f1e8; color:#16834a; font-weight:700; }
+.notification-avatar img { width:100%; height:100%; object-fit:cover; }
+.notification-copy { min-width:0; flex:1; display:flex; flex-direction:column; gap:4px; color:#1c1e21; font:12px/1.5 'Hind Siliguri',sans-serif; }
+.notification-copy small { color:#65676b; font:10px Arial,sans-serif; }
+.notification-item>i { width:9px; height:9px; flex:0 0 9px; border-radius:50%; background:#16834a; }
+.notification-empty { margin:0; padding:30px 15px; color:#65676b; text-align:center; font:12px 'Hind Siliguri',sans-serif; }
+@media(max-width:600px) { .notification-popover { position:fixed; top:60px; right:8px; width:calc(100vw - 16px); max-height:calc(100vh - 75px); } }
