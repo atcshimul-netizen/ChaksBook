@@ -133,6 +133,10 @@ router.post('/membership-requests/:id/decision', async (req, res) => {
       [accountStatus, target.user_id]
     );
     await connection.execute(
+      'INSERT INTO notifications (recipient_id, actor_id, type, entity_type, entity_id, message) VALUES (?, ?, ?, \'membership_request\', ?, ?)',
+      [target.user_id, req.staff.id, decision === 'approve' ? 'membership_approved' : 'membership_rejected', requestId, decision === 'approve' ? 'আপনার সদস্যপদ অনুমোদন করা হয়েছে। এখন আপনি চাকস কমিউনিটিতে অংশ নিতে পারবেন।' : 'আপনার সদস্যপদের আবেদনটি অনুমোদন করা হয়নি।']
+    );
+    await connection.execute(
       'INSERT INTO moderation_actions (actor_id, action_type, target_type, target_id, details) VALUES (?, ?, \'user\', ?, ?)',
       [req.staff.id, decision === 'approve' ? 'membership_approved' : 'membership_rejected', target.user_id, JSON.stringify({ requestId, reason: reason || null })]
     );
