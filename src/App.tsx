@@ -284,6 +284,8 @@ export default function App() {
     setGroupPhotoBusy(true);setError('');
     try {
       const response=await fetch('/api/group',{method:'PATCH',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({field,url})});
+      const contentType=response.headers.get('content-type')||'';
+      if(!contentType.includes('application/json')) throw new Error(`The image uploaded, but saving the group photo failed (HTTP ${response.status}). Please try again.`);
       const data=await response.json();if(!response.ok) throw new Error(data.error||'Could not update group photo.');
       setGroupIdentity(current=>field==='cover'?{...current,coverPhotoUrl:url}:{...current,profilePhotoUrl:url});
       setGroupPhotoPicker(null);setMessage(language==='bn'?'গ্রুপের ছবি আপডেট করা হয়েছে।':'Group photo updated.');
