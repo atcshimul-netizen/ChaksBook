@@ -98,6 +98,7 @@ router.post('/membership-requests/:id/decision', async (req, res) => {
   const requestId = Number(req.params.id);
   const decision = req.body?.decision;
   const reason = String(req.body?.reason || '').trim().slice(0, 1000);
+  const durationHours = Number(req.body?.durationHours);
   if (!Number.isSafeInteger(requestId) || requestId < 1 || !['approve','reject'].includes(decision)) {
     return res.status(400).json({ error: 'অনুরোধটি সঠিক নয়।' });
   }
@@ -160,12 +161,36 @@ router.get('/members', async (_req, res) => {
   const [rows] = await getDatabasePool().query(
     `SELECT u.id, u.display_name, u.email, u.username, u.avatar_url, u.role,
             u.account_status, u.email_verified_at, u.created_at, u.last_login_at,
-            mb.reason AS ban_reason, mb.created_at AS banned_at
+            mb.reason AS ban_reason, mb.created_at AS banned_at, u.suspended_until
      FROM users u
      LEFT JOIN member_bans mb ON mb.user_id = u.id
-     WHERE u.deleted_at IS NULL
-     ORDER BY FIELD(u.account_status, 'pending', 'active', 'suspended', 'banned'),
+     WHERE u.deleted_at IS NULL AND u.account_status <> 'banned'
+     ORDER BY FIELD(u.account_status, 'pending', 'active', 'suspended'),
               u.created_at DESC`
+  );
+  return res.json({ members: rows });
+});
+
+router.get('/members/suspended', async (_req, res) => {
+  const [rows] = await getDatabasePool().query(
+    `SELECT u.id, u.display_name, u.email, u.username, u.avatar_url, u.role,
+            u.account_status, u.email_verified_at, u.created_at, u.last_login_at,
+            u.suspended_until
+     FROM users u
+     WHERE u.deleted_at IS NULL AND u.account_status = 'suspended'
+     ORDER BY u.suspended_until ASC`
+  );
+  return res.json({ members: rows });
+});
+
+router.get('/members/banned', async (_req, res) => {
+  const [rows] = await getDatabasePool().query(
+    `SELECT u.id, u.display_name, u.email, u.username, u.avatar_url, u.role,
+            u.account_status, u.email_verified_at, u.created_at, u.last_login_at,
+            mb.reason AS ban_reason, mb.created_at AS banned_at
+     FROM users u LEFT JOIN member_bans mb ON mb.user_id = u.id
+     WHERE u.deleted_at IS NULL AND u.account_status = 'banned'
+     ORDER BY mb.created_at DESC`
   );
   return res.json({ members: rows });
 });
@@ -179,6 +204,9 @@ router.patch('/members/:id/status', async (req, res) => {
   const reason = String(req.body?.reason || '').trim().slice(0, 1000);
   if (!Number.isSafeInteger(userId) || userId < 1 || !['suspend', 'ban', 'restore'].includes(action)) {
     return res.status(400).json({ error: 'অনুরোধটি সঠিক নয়।' });
+  }
+  if (action === 'suspend' && ![12, 24, 72, 168, 360, 720].includes(durationHours)) {
+    return res.status(400).json({ error: 'Choose a valid suspension duration.' });
   }
   if ((action === 'suspend' || action === 'ban') && !reason) {
     return res.status(400).json({ error: 'কারণ উল্লেখ করুন।' });
@@ -207,7 +235,8 @@ router.patch('/members/:id/status', async (req, res) => {
     }
 
     const nextStatus = action === 'suspend' ? 'suspended' : action === 'ban' ? 'banned' : target.membership_status === 'approved' ? 'active' : 'pending';
-    await connection.execute('UPDATE users SET account_status = ? WHERE id = ?', [nextStatus, userId]);
+    const suspendedUntil = action === 'suspend' ? new Date(Date.now() + durationHours * 60 * 60 * 1000) : null;
+    await connection.execute('UPDATE users SET account_status = ?, suspended_until = ? WHERE id = ?', [nextStatus, suspendedUntil, userId]);
 
     if (action === 'ban') {
       await connection.execute(
@@ -228,7 +257,7 @@ router.patch('/members/:id/status', async (req, res) => {
       [req.staff.id, action === 'suspend' ? 'member_suspended' : action === 'ban' ? 'member_banned' : 'member_restored', userId, JSON.stringify({ reason: reason || null, previousStatus: target.account_status, nextStatus })]
     );
     await connection.commit();
-    return res.json({ message: action === 'suspend' ? 'সদস্যের অ্যাকাউন্ট স্থগিত করা হয়েছে।' : action === 'ban' ? 'সদস্যকে নিষিদ্ধ করা হয়েছে।' : 'সদস্যের অ্যাকাউন্ট পুনরায় সক্রিয় করা হয়েছে।', userId, accountStatus: nextStatus });
+    return res.json({ message: action === 'suspend' ? 'সদস্যের অ্যাকাউন্ট নির্দিষ্ট সময়ের জন্য স্থগিত করা হয়েছে।' : action === 'ban' ? 'সদস্যকে নিষিদ্ধ করা হয়েছে।' : 'সদস্যের অ্যাকাউন্ট পুনরায় সক্রিয় করা হয়েছে।', userId, accountStatus: nextStatus, suspendedUntil });
   } catch (error) {
     await connection.rollback();
     throw error;
