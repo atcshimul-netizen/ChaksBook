@@ -3,14 +3,13 @@ import { createHash, randomUUID } from 'node:crypto';
 import multer from 'multer';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { profileUploadsDir as profileUploadDir } from '../storage.js';
 import { getDatabasePool } from '../db.js';
 
 const router = Router();
 const hash = value => createHash('sha256').update(value).digest('hex');
 const usernamePattern = /^[a-zA-Z0-9._]{3,30}$/;
 const reservedUsernames = new Set(['me','admin','login','join','dashboard','account','verify-email']);
-const profileUploadDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'uploads', 'profiles');
 const profileImageTypes = new Set(['image/jpeg','image/png','image/webp']);
 const profileUpload = multer({
   storage: multer.diskStorage({
