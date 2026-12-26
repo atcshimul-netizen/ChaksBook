@@ -7,6 +7,7 @@ type FeedPost = { id:number; body:string|null; isPinned:boolean; isFeatured:bool
 type CommentItem = { id:number; parentId:number|null; body:string; createdAt:string; edited:boolean; deleted:boolean; author:{id:number;username:string;name:string;avatarUrl:string|null}; reactionCount:number; myReaction:string|null };
 type PendingPost = { id:number; body:string; created_at:string; author_name:string };
 type MembershipRequest = { request_id: number; user_id: number; display_name: string; email: string; requested_at: string };
+type AdminMember = { id:number; display_name:string; email:string|null; username:string; avatar_url:string|null; role:'member'|'moderator'|'admin'; account_status:'pending'|'active'|'suspended'|'banned'; email_verified_at:string|null; created_at:string; last_login_at:string|null; ban_reason:string|null; banned_at:string|null };
 
 type MemberProfile = { id:number; username:string; display_name:string; avatar_url:string|null; cover_url:string|null; bio:string|null; location:string|null; website:string|null; role:string; created_at?:string };
 type ProfilePost = { id:number; body:string|null; published_at:string };
@@ -98,9 +99,10 @@ export default function App() {
   const [profileEditing, setProfileEditing] = useState(false);
   const [profileSaving, setProfileSaving] = useState(false);
   const [profileForm, setProfileForm] = useState({ username:'', displayName:'', bio:'', location:'', website:'', avatarUrl:'', coverUrl:'' });
-  const [adminTab, setAdminTab] = useState<'overview' | 'posts' | 'members' | 'activity'>('overview');
+  const [adminTab, setAdminTab] = useState<'overview' | 'posts' | 'members' | 'directory' | 'activity'>('overview');
   const [overview, setOverview] = useState<AdminOverview | null>(null);
   const [requests, setRequests] = useState<MembershipRequest[]>([]);
+  const [adminMembers, setAdminMembers] = useState<AdminMember[]>([]);
   const [pendingPosts, setPendingPosts] = useState<PendingPost[]>([]);
   const [activityRows, setActivityRows] = useState<ActivityEntry[]>([]);
   const [adminBusy, setAdminBusy] = useState(false);
@@ -255,6 +257,12 @@ export default function App() {
           if (!memberResponse.ok) throw new Error(memberData.error || 'সদস্যপদ অনুরোধ লোড করা যায়নি।');
           setRequests(memberData.requests);
         }
+        if (adminTab === 'directory') {
+          const memberResponse = await fetch('/api/admin/members', { credentials: 'include' });
+          const memberData = await memberResponse.json();
+          if (!memberResponse.ok) throw new Error(memberData.error || 'Member directory could not be loaded.');
+          setAdminMembers(memberData.members || []);
+        }
         if (adminTab === 'activity') {
           const activityResponse = await fetch('/api/admin/activity', { credentials: 'include' });
           const activityData = await activityResponse.json();
@@ -288,6 +296,22 @@ export default function App() {
     } catch (err) { setAdminError(err instanceof Error ? err.message : 'একটি সমস্যা হয়েছে।'); }
     finally { setAdminBusy(false); }
   }
+  async function manageMember(memberId:number, action:'suspend'|'ban'|'restore') {
+    const reason = action === 'restore' ? '' : window.prompt(action === 'ban' ? 'Why are you banning this member?' : 'Why are you suspending this member?');
+    if (action !== 'restore' && !reason?.trim()) return;
+    setAdminBusy(true); setAdminError('');
+    try {
+      const response = await fetch('/api/admin/members/' + memberId + '/status', { method:'PATCH', credentials:'include', headers:{'Content-Type':'application/json'}, body:JSON.stringify({action,reason}) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(localiseApiMessage(data.error || 'Could not update member.', language));
+      setMessage(localiseApiMessage(data.message, language));
+      const refreshed = await fetch('/api/admin/members', {credentials:'include'});
+      const refreshedData = await refreshed.json();
+      if (refreshed.ok) setAdminMembers(refreshedData.members || []);
+    } catch(err) { setAdminError(err instanceof Error ? err.message : 'Could not update member.'); }
+    finally { setAdminBusy(false); }
+  }
+
   async function decideMembership(requestId: number, decision: 'approve' | 'reject') {
     const reason = decision === 'reject' ? window.prompt('আবেদন প্রত্যাখ্যানের কারণ লিখুন:') : '';
     if (decision === 'reject' && !reason?.trim()) return;
@@ -611,6 +635,7 @@ export default function App() {
                 <button className={adminTab === 'overview' ? 'selected' : ''} onClick={() => { setAdminTab('overview'); setMessage(''); }}>{language === 'bn' ? 'ওভারভিউ' : 'Overview'}</button>
                 <button className={adminTab === 'posts' ? 'selected' : ''} onClick={() => { setAdminTab('posts'); setMessage(''); }}>{language === 'bn' ? 'পোস্ট' : 'Posts'}</button>
                 <button className={adminTab === 'members' ? 'selected' : ''} onClick={() => { setAdminTab('members'); setMessage(''); }}>{language === 'bn' ? 'সদস্যপদ অনুরোধ' : 'Membership Requests'}</button>
+                <button className={adminTab === 'directory' ? 'selected' : ''} onClick={() => { setAdminTab('directory'); setMessage(''); }}>{language === 'bn' ? 'সকল সদস্য' : 'All Members'}</button>
                 <button className={adminTab === 'activity' ? 'selected' : ''} onClick={() => { setAdminTab('activity'); setMessage(''); }}>{language === 'bn' ? 'অ্যাক্টিভিটি লগ' : 'Activity Log'}</button>
               </nav>
               {adminBusy && <p className="admin-muted">{language === 'bn' ? 'তথ্য লোড হচ্ছে…' : 'Loading…'}</p>}
@@ -629,6 +654,21 @@ export default function App() {
               {adminTab === 'posts' && <div className="admin-panel"><h3>{language === 'bn' ? 'অনুমোদনের অপেক্ষায় থাকা পোস্ট' : 'Pending Posts'}</h3>{pendingPosts.length ? pendingPosts.map(post => <div className="pending-post-row" key={post.id}><strong>{post.author_name}</strong><p>{post.body}</p><small>{new Date(post.created_at).toLocaleString()}</small><div className="request-actions"><button disabled={adminBusy} onClick={() => decidePost(post.id, 'approve')}>{language === 'bn' ? 'অনুমোদন ও প্রকাশ' : 'Approve & Publish'}</button><button className="reject-button" disabled={adminBusy} onClick={() => decidePost(post.id, 'reject')}>{language === 'bn' ? 'প্রত্যাখ্যান' : 'Decline'}</button></div></div>) : <p className="admin-muted">{language === 'bn' ? 'এখন কোনো পোস্ট অনুমোদনের অপেক্ষায় নেই।' : 'No posts are waiting for approval.'}</p>}</div>}
               {adminTab === 'members' && (
                 <div className="admin-panel"><h3>{language === 'bn' ? 'সদস্যপদ অনুরোধ' : 'Membership Requests'}</h3>{requests.length ? requests.map(item => <div className="request-row" key={item.request_id}><div className="request-person"><strong>{item.display_name}</strong><span>{item.email}</span><small>{new Date(item.requested_at).toLocaleDateString()}</small></div><div className="request-actions"><button disabled={adminBusy} onClick={() => decideMembership(item.request_id, 'approve')}>{language === 'bn' ? 'অনুমোদন' : 'Approve'}</button><button className="reject-button" disabled={adminBusy} onClick={() => decideMembership(item.request_id, 'reject')}>{language === 'bn' ? 'প্রত্যাখ্যান' : 'Decline'}</button></div></div>) : <p className="admin-muted">{language === 'bn' ? 'এখন কোনো অপেক্ষমাণ যাচাইকৃত আবেদন নেই।' : 'No verified membership requests are waiting for approval.'}</p>}</div>
+              )}
+              {adminTab === 'directory' && (
+                <div className="admin-panel">
+                  <h3>{language === 'bn' ? 'সকল সদস্য' : 'Member Directory'} ({adminMembers.length})</h3>
+                  {adminMembers.length ? adminMembers.map(member => <div className="request-row" key={member.id}>
+                    <div className="request-person">
+                      <strong>{member.display_name}</strong><span>{member.email || '—'} · @{member.username}</span>
+                      <small>{language === 'bn' ? 'অবস্থা: ' : 'Status: '}{member.account_status} · {language === 'bn' ? 'ভূমিকা: ' : 'Role: '}{member.role} · {language === 'bn' ? 'যোগ দিয়েছেন: ' : 'Joined: '}{new Date(member.created_at).toLocaleDateString()}</small>
+                      {member.ban_reason && <small>{language === 'bn' ? 'নিষেধাজ্ঞার কারণ: ' : 'Ban reason: '}{member.ban_reason}</small>}
+                    </div>
+                    {user.role === 'admin' && member.role !== 'admin' && <div className="request-actions">
+                      {member.account_status === 'active' || member.account_status === 'pending' ? <><button disabled={adminBusy} onClick={() => manageMember(member.id,'suspend')}>{language === 'bn' ? 'স্থগিত' : 'Suspend'}</button><button className="reject-button" disabled={adminBusy} onClick={() => manageMember(member.id,'ban')}>{language === 'bn' ? 'নিষিদ্ধ' : 'Ban'}</button></> : <button disabled={adminBusy} onClick={() => manageMember(member.id,'restore')}>{language === 'bn' ? 'পুনরায় সক্রিয়' : 'Restore access'}</button>}
+                    </div>}
+                  </div>) : <p className="admin-muted">{language === 'bn' ? 'কোনো সদস্য পাওয়া যায়নি।' : 'No members found.'}</p>}
+                </div>
               )}
               {adminTab === 'activity' && (
                 <div className="admin-panel"><h3>{language === 'bn' ? 'অ্যাক্টিভিটি লগ' : 'Activity Log'}</h3>{activityRows.length ? activityRows.map(item => <div className="activity-row" key={item.id}><strong>{item.actor_name || 'System'}</strong><span>{item.action_type.replaceAll('_',' ')}</span><small>{new Date(item.created_at).toLocaleString()}</small></div>) : <p className="admin-muted">{language === 'bn' ? 'এখনো কোনো কার্যক্রম নেই।' : 'No activity yet.'}</p>}</div>
