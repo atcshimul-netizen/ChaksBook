@@ -852,3 +852,51 @@ body { background:#f0f2f5; color:#1c1e21; }
   .group-photo-modal { padding:16px; border-radius:14px; }
   .group-photo-choices { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
+
+
+/* Member-owned profile photo controls */
+.profile-cover { overflow:visible; }
+.profile-photo-edit {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:7px;
+  border:1px solid #dce5de;
+  background:#fff;
+  color:#25382b;
+  box-shadow:0 2px 9px #14251d25;
+  cursor:pointer;
+}
+.profile-photo-edit:hover { background:#f0f6f1; color:#176d40; }
+.profile-cover-edit {
+  position:absolute;
+  right:18px;
+  bottom:16px;
+  min-height:40px;
+  padding:0 13px;
+  border-radius:9px;
+  font:600 13px 'Hind Siliguri',sans-serif;
+}
+.profile-avatar { overflow:visible; }
+.profile-avatar > img { width:100%; height:100%; object-fit:cover; border-radius:50%; }
+.profile-avatar-edit {
+  position:absolute;
+  right:0;
+  bottom:2px;
+  width:34px;
+  height:34px;
+  padding:0;
+  border-radius:50%;
+}
+.profile-photo-hint { grid-column:1/-1; margin:0; color:#78857b; font:12px/1.6 'Hind Siliguri',sans-serif; }
+@media(max-width:700px) {
+  .profile-cover { height:190px; }
+  .profile-cover-edit { right:10px; bottom:10px; width:40px; min-height:40px; padding:0; border-radius:50%; }
+  .profile-cover-edit span { display:none; }
+  .profile-avatar { left:16px; bottom:-38px; width:104px; height:104px; }
+  .profile-avatar-edit { width:32px; height:32px; }
+  .profile-heading { align-items:flex-start; flex-direction:column; gap:12px; padding:50px 16px 18px; }
+  .profile-heading h1 { font-size:23px; }
+  .profile-edit-form { grid-template-columns:1fr; margin:14px 12px; padding:15px; }
+  .profile-edit-form h3,.profile-edit-form label:has(textarea),.profile-form-actions,.profile-photo-hint { grid-column:1; }
+}
