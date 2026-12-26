@@ -72,7 +72,7 @@ router.post('/register', authLimiter, async (req, res) => {
 
     const passwordHash = await bcrypt.hash(password, 12);
     const [result] = await connection.execute(
-      'INSERT INTO users (email, password_hash, display_name, username, account_status, role, preferred_language) VALUES (?, ?, ?, ?, \'pending\', \'member\', \'bn\')',
+      'INSERT INTO users (email, password_hash, display_name, username, account_status, role, preferred_language) VALUES (?, ?, ?, ?, \'pending\', \'member\', \'en\')',
       [email, passwordHash, displayName, 'member' + randomBytes(4).toString('hex')]
     );
     userId = result.insertId;
