@@ -32,7 +32,11 @@ async function requireAdmin(req,res,next) {
 }
 router.get('/',async(_req,res)=>{
   const [rows]=await getDatabasePool().query("SELECT setting_key,setting_value FROM group_settings WHERE setting_key IN ('cover_photo_url','profile_photo_url')");
-  const settings=Object.fromEntries(rows.map(row=>[row.setting_key,row.setting_value]));
+  const decode = value => {
+    if (value == null) return null;
+    try { return JSON.parse(value); } catch { return value; }
+  };
+  const settings=Object.fromEntries(rows.map(row=>[row.setting_key,decode(row.setting_value)]));
   res.json({coverPhotoUrl:settings.cover_photo_url||null,profilePhotoUrl:settings.profile_photo_url||null});
 });
 router.get('/media',requireAdmin,async(_req,res)=>{
@@ -60,16 +64,21 @@ router.post('/upload',requireAdmin,(req,res)=>{
   });
 });
 router.patch('/',requireAdmin,async(req,res)=>{
-  const field=req.body?.field, url=String(req.body?.url||'').trim();
-  const keys={cover:'cover_photo_url',profile:'profile_photo_url'};
-  if(!keys[field] || !url || url.length>2048 || !/^https?:\/\//i.test(url) && !url.startsWith('/uploads/group/')) return res.status(400).json({error:'Choose a valid group image.'});
-  await getDatabasePool().execute(
-    `INSERT INTO group_settings (setting_key,setting_value,updated_by) VALUES (?,?,?)
-     ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value),updated_by=VALUES(updated_by)`,
-    [keys[field],url,req.admin.id]);
-  await getDatabasePool().execute(
-    "INSERT INTO moderation_actions (actor_id,action_type,target_type,target_id,details) VALUES (?,?,'group',NULL,?)",
-    [req.admin.id,field==='cover'?'group_cover_photo_updated':'group_profile_photo_updated',JSON.stringify({url})]);
-  res.json({field,url,message:'Group photo updated.'});
+  try {
+    const field=req.body?.field, url=String(req.body?.url||'').trim();
+    const keys={cover:'cover_photo_url',profile:'profile_photo_url'};
+    if(!keys[field] || !url || url.length>2048 || !/^https?:\/\//i.test(url) && !url.startsWith('/uploads/group/')) return res.status(400).json({error:'Choose a valid group image.'});
+    await getDatabasePool().execute(
+      `INSERT INTO group_settings (setting_key,setting_value,updated_by) VALUES (?,?,?)
+       ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value),updated_by=VALUES(updated_by)`,
+      [keys[field],JSON.stringify(url),req.admin.id]);
+    await getDatabasePool().execute(
+      "INSERT INTO moderation_actions (actor_id,action_type,target_type,target_id,details) VALUES (?,?,'group',NULL,?)",
+      [req.admin.id,field==='cover'?'group_cover_photo_updated':'group_profile_photo_updated',JSON.stringify({url})]);
+    return res.json({field,url,message:'Group photo updated.'});
+  } catch(error) {
+    console.error('Could not save group photo:',error);
+    return res.status(500).json({error:'The photo was uploaded, but ChaksBook could not save the group photo setting. Please try again.'});
+  }
 });
 export default router;
