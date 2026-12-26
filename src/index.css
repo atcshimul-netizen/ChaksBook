@@ -878,9 +878,13 @@ body { background:#f0f2f5; color:#1c1e21; }
   font:600 13px 'Hind Siliguri',sans-serif;
 }
 .profile-avatar {
-  display:block;
+  display:grid;
+  place-items:center;
   overflow:visible;
   isolation:isolate;
+  line-height:1;
+  text-align:center;
+  padding:0;
 }
 .profile-avatar > img {
   position:absolute;
