@@ -191,9 +191,9 @@ router.patch('/members/:id/status', async (req, res) => {
   try {
     await connection.beginTransaction();
     const [rows] = await connection.execute(
-      "SELECT u.id, u.display_name, u.role, u.account_status,
+      `SELECT u.id, u.display_name, u.role, u.account_status,
               (SELECT mr.status FROM membership_requests mr WHERE mr.user_id = u.id ORDER BY mr.id DESC LIMIT 1) AS membership_status
-       FROM users u WHERE u.id = ? AND u.deleted_at IS NULL LIMIT 1 FOR UPDATE",
+       FROM users u WHERE u.id = ? AND u.deleted_at IS NULL LIMIT 1 FOR UPDATE`,
       [userId]
     );
     if (!rows.length) {
