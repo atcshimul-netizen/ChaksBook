@@ -1,11 +1,26 @@
 import { Router } from 'express';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
+import multer from 'multer';
+import { mkdir } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { getDatabasePool } from '../db.js';
 
 const router = Router();
 const hash = value => createHash('sha256').update(value).digest('hex');
 const usernamePattern = /^[a-zA-Z0-9._]{3,30}$/;
 const reservedUsernames = new Set(['me','admin','login','join','dashboard','account','verify-email']);
+const profileUploadDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'uploads', 'profiles');
+const profileImageTypes = new Set(['image/jpeg','image/png','image/webp']);
+const profileUpload = multer({
+  storage: multer.diskStorage({
+    destination: async (_req,_file,cb) => { try { await mkdir(profileUploadDir,{recursive:true}); cb(null,profileUploadDir); } catch(error) { cb(error); } },
+    filename: (_req,file,cb) => cb(null,randomUUID()+({ 'image/jpeg':'.jpg','image/png':'.png','image/webp':'.webp' }[file.mimetype]||'.img'))
+  }),
+  limits: { fileSize:8*1024*1024, files:1 },
+  fileFilter: (_req,file,cb) => cb(profileImageTypes.has(file.mimetype)?null:new Error('Only JPG, PNG and WebP images are allowed.'),profileImageTypes.has(file.mimetype))
+});
+
 
 async function getSessionUser(req) {
   const raw = req.cookies?.chaksbook_session;
@@ -42,6 +57,34 @@ router.get('/:username', async (req, res) => {
     [profile.id]
   );
   return res.json({ profile, posts });
+});
+
+
+router.get('/me/media', async (req,res) => {
+  const user=await getSessionUser(req);
+  if(!user) return res.status(401).json({error:'Log in to choose a photo.'});
+  try {
+    const [rows]=await getDatabasePool().query(
+      `SELECT pa.media_url FROM post_attachments pa
+       INNER JOIN posts p ON p.id=pa.post_id
+       WHERE p.status='published' AND p.deleted_at IS NULL
+         AND pa.media_url IS NOT NULL AND pa.media_url <> ''
+       GROUP BY pa.media_url ORDER BY MAX(pa.created_at) DESC LIMIT 100`);
+    return res.json({photos:rows.map(row=>row.media_url)});
+  } catch(error) {
+    console.error('Could not load member photo library:',error);
+    return res.status(500).json({error:'Could not load existing group photos. You can still upload a new photo.'});
+  }
+});
+
+router.post('/me/upload', async (req,res) => {
+  const user=await getSessionUser(req);
+  if(!user) return res.status(401).json({error:'Log in to upload a profile photo.'});
+  profileUpload.single('photo')(req,res,error=>{
+    if(error) return res.status(400).json({error:error.message||'Image upload failed.'});
+    if(!req.file) return res.status(400).json({error:'Choose an image first.'});
+    return res.status(201).json({url:'/uploads/profiles/'+req.file.filename});
+  });
 });
 
 router.patch('/me', async (req, res) => {
