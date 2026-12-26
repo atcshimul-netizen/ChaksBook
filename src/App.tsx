@@ -709,12 +709,12 @@ export default function App() {
               {adminTab === 'directory' && (
                 <div className="admin-panel">
                   <nav className="member-subtabs">
-                    <button className={memberListTab==='all'?'selected':''} onClick={()=>setMemberListTab('all')}>{language==='bn'?'সকল সদস্য':'All Members'}</button>
-                    <button className={memberListTab==='suspended'?'selected':''} onClick={()=>setMemberListTab('suspended')}>{language==='bn'?'স্থগিত':'Suspended'} ({suspendedMembers.length})</button>
-                    <button className={memberListTab==='banned'?'selected':''} onClick={()=>setMemberListTab('banned')}>{language==='bn'?'নিষিদ্ধ':'Banned'} ({bannedMembers.length})</button>
+                    <button className={memberListTab==='all'?'selected':''} onClick={()=>{setOpenMemberMenu(null);setMemberListTab('all');}}>{language==='bn'?'সকল সদস্য':'All Members'}</button>
+                    <button className={memberListTab==='suspended'?'selected':''} onClick={()=>{setOpenMemberMenu(null);setMemberListTab('suspended');}}>{language==='bn'?'স্থগিত':'Suspended'} ({suspendedMembers.length})</button>
+                    <button className={memberListTab==='banned'?'selected':''} onClick={()=>{setOpenMemberMenu(null);setMemberListTab('banned');}}>{language==='bn'?'নিষিদ্ধ':'Banned'} ({bannedMembers.length})</button>
                   </nav>
                   <h3>{memberListTab==='all'?(language==='bn'?'সকল সদস্য':'Member Directory') : memberListTab==='suspended'?(language==='bn'?'স্থগিত সদস্য':'Suspended Members'):(language==='bn'?'নিষিদ্ধ সদস্য':'Banned Members')} ({(memberListTab==='all'?adminMembers:memberListTab==='suspended'?suspendedMembers:bannedMembers).length})</h3>
-                  {(memberListTab==='all'?adminMembers:memberListTab==='suspended'?suspendedMembers:bannedMembers).length ? (memberListTab==='all'?adminMembers:memberListTab==='suspended'?suspendedMembers:bannedMembers).map(member=><div className="request-row" key={member.id}>
+                  {(memberListTab==='all'?adminMembers:memberListTab==='suspended'?suspendedMembers:bannedMembers).length ? (memberListTab==='all'?adminMembers:memberListTab==='suspended'?suspendedMembers:bannedMembers).map(member=><div className="request-row member-directory-row" key={member.id}>
                     <div className="request-person"><strong>{member.display_name}</strong><span>{member.email||'—'} · @{member.username}</span>
                       <small>{language==='bn'?'অবস্থা: ':'Status: '}{member.account_status} · {language==='bn'?'ভূমিকা: ':'Role: '}{member.role} · {language==='bn'?'যোগ দিয়েছেন: ':'Joined: '}{new Date(member.created_at).toLocaleDateString()}</small>
                       {memberListTab==='suspended' && <small>{language==='bn'?'স্থগিতের শেষ সময়: ':'Suspension ends: '}{member.suspended_until?new Date(member.suspended_until).toLocaleString():'—'}</small>}
