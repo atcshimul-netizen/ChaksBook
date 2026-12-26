@@ -165,8 +165,7 @@ router.get('/members', async (_req, res) => {
      LEFT JOIN member_bans mb ON mb.user_id = u.id
      WHERE u.deleted_at IS NULL
      ORDER BY FIELD(u.account_status, 'pending', 'active', 'suspended', 'banned'),
-              u.created_at DESC
-     LIMIT 500`
+              u.created_at DESC`
   );
   return res.json({ members: rows });
 });
@@ -192,7 +191,9 @@ router.patch('/members/:id/status', async (req, res) => {
   try {
     await connection.beginTransaction();
     const [rows] = await connection.execute(
-      "SELECT id, display_name, role, account_status FROM users WHERE id = ? AND deleted_at IS NULL LIMIT 1 FOR UPDATE",
+      "SELECT u.id, u.display_name, u.role, u.account_status,
+              (SELECT mr.status FROM membership_requests mr WHERE mr.user_id = u.id ORDER BY mr.id DESC LIMIT 1) AS membership_status
+       FROM users u WHERE u.id = ? AND u.deleted_at IS NULL LIMIT 1 FOR UPDATE",
       [userId]
     );
     if (!rows.length) {
@@ -205,7 +206,7 @@ router.patch('/members/:id/status', async (req, res) => {
       return res.status(403).json({ error: 'অন্য অ্যাডমিনের অ্যাকাউন্ট এইভাবে পরিবর্তন করা যাবে না।' });
     }
 
-    const nextStatus = action === 'suspend' ? 'suspended' : action === 'ban' ? 'banned' : 'active';
+    const nextStatus = action === 'suspend' ? 'suspended' : action === 'ban' ? 'banned' : target.membership_status === 'approved' ? 'active' : 'pending';
     await connection.execute('UPDATE users SET account_status = ? WHERE id = ?', [nextStatus, userId]);
 
     if (action === 'ban') {
