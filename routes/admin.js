@@ -194,6 +194,33 @@ router.get('/members/banned', async (_req, res) => {
   return res.json({ members: rows });
 });
 
+router.patch('/members/:id/role', async (req, res) => {
+  if (req.staff.role !== 'admin') return res.status(403).json({ error: 'শুধু অ্যাডমিন সদস্যদের ভূমিকা পরিবর্তন করতে পারবেন।' });
+  const userId = Number(req.params.id);
+  const role = req.body?.role;
+  if (!Number.isSafeInteger(userId) || userId < 1 || !['member', 'moderator', 'admin'].includes(role)) {
+    return res.status(400).json({ error: 'অনুরোধটি সঠিক নয়।' });
+  }
+  if (userId === Number(req.staff.id)) return res.status(400).json({ error: 'নিজের ভূমিকা পরিবর্তন করা যাবে না।' });
+  const connection = await getDatabasePool().getConnection();
+  try {
+    await connection.beginTransaction();
+    const [rows] = await connection.execute('SELECT id, role, display_name FROM users WHERE id = ? AND deleted_at IS NULL LIMIT 1 FOR UPDATE', [userId]);
+    if (!rows.length) { await connection.rollback(); return res.status(404).json({ error: 'সদস্যকে পাওয়া যায়নি।' }); }
+    if (rows[0].role === 'admin') { await connection.rollback(); return res.status(403).json({ error: 'অন্য অ্যাডমিনের ভূমিকা এখানে পরিবর্তন করা যাবে না।' }); }
+    await connection.execute('UPDATE users SET role = ? WHERE id = ?', [role, userId]);
+    await connection.execute(
+      "INSERT INTO moderation_actions (actor_id, action_type, target_type, target_id, details) VALUES (?, 'member_role_changed', 'user', ?, ?)",
+      [req.staff.id, userId, JSON.stringify({ previousRole: rows[0].role, nextRole: role })]
+    );
+    await connection.commit();
+    return res.json({ message: role === 'admin' ? 'সদস্যকে অ্যাডমিন করা হয়েছে।' : role === 'moderator' ? 'সদস্যকে মডারেটর করা হয়েছে।' : 'সদস্যের মডারেটর ভূমিকা সরানো হয়েছে।', userId, role });
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally { connection.release(); }
+});
+
 router.patch('/members/:id/status', async (req, res) => {
   if (req.staff.role !== 'admin') {
     return res.status(403).json({ error: 'শুধু অ্যাডমিন সদস্যের অ্যাকাউন্ট পরিচালনা করতে পারবেন।' });
