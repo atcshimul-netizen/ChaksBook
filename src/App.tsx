@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useRef, useState } from 'react';
-import { Coffee, Users, ShieldCheck, Mail, LockKeyhole, UserRound, CheckCircle2, Bell } from 'lucide-react';
+import { Coffee, Users, ShieldCheck, Mail, LockKeyhole, UserRound, CheckCircle2, Bell, Camera, X } from 'lucide-react';
 
 type AdminOverview = { counts: { pendingPosts: number; pendingMemberships: number; unresolvedReports: number }; recentActivity: Array<{ id: number; action_type: string; target_type: string; target_id: number; created_at: string; actor_name: string | null }> };
 type ActivityEntry = { id: number; action_type: string; target_type: string; target_id: number; created_at: string; actor_name: string | null };
@@ -107,6 +107,11 @@ export default function App() {
   const [adminMembers, setAdminMembers] = useState<AdminMember[]>([]);
   const [suspendedMembers, setSuspendedMembers] = useState<AdminMember[]>([]);
   const [bannedMembers, setBannedMembers] = useState<AdminMember[]>([]);
+  const [groupIdentity,setGroupIdentity]=useState<{coverPhotoUrl:string|null;profilePhotoUrl:string|null}>({coverPhotoUrl:null,profilePhotoUrl:null});
+  const [groupPhotoPicker,setGroupPhotoPicker]=useState<'cover'|'profile'|null>(null);
+  const [groupPhotoChoices,setGroupPhotoChoices]=useState<string[]>([]);
+  const [groupPhotoBusy,setGroupPhotoBusy]=useState(false);
+  const groupPhotoInput=useRef<HTMLInputElement|null>(null);
   const [groupTab, setGroupTab] = useState<'discussion'|'members'|'media'|'about'>('discussion');
   const [groupMembers, setGroupMembers] = useState<Array<{id:number;display_name:string;username:string;avatar_url:string|null;role:string}>>([]);
   const [pendingPosts, setPendingPosts] = useState<PendingPost[]>([]);
@@ -239,6 +244,40 @@ export default function App() {
       setUser(current => current ? { ...current, displayName:data.profile.display_name, username:data.profile.username } : current);
     } catch(err) { setError(err instanceof Error ? err.message : 'Profile could not be saved.'); }
     finally { setProfileSaving(false); }
+  }
+
+  useEffect(() => {
+    fetch('/api/group').then(response=>response.json()).then(data=>setGroupIdentity({coverPhotoUrl:data.coverPhotoUrl||null,profilePhotoUrl:data.profilePhotoUrl||null})).catch(()=>undefined);
+  }, []);
+
+  async function openGroupPhotoPicker(target:'cover'|'profile') {
+    setGroupPhotoPicker(target);
+    setError(''); setMessage('');
+    try { const response=await fetch('/api/group/media',{credentials:'include'}); const data=await response.json(); if(!response.ok) throw new Error(data.error||'Could not load group photos.'); setGroupPhotoChoices(data.photos||[]); }
+    catch(err){setGroupPhotoChoices([]);setError(err instanceof Error?err.message:'Could not load group photos.');}
+  }
+  async function uploadGroupPhoto(file:File) {
+    if(!groupPhotoPicker) return;
+    if(!['image/jpeg','image/png','image/webp'].includes(file.type)){setError('Please choose a JPG, PNG or WebP image.');return;}
+    if(file.size>8*1024*1024){setError('Image must be 8 MB or smaller.');return;}
+    setGroupPhotoBusy(true);setError('');
+    try {
+      const form=new FormData();form.append('photo',file);
+      const response=await fetch('/api/group/upload',{method:'POST',credentials:'include',body:form});
+      const data=await response.json();if(!response.ok) throw new Error(data.error||'Upload failed.');
+      await saveGroupPhoto(groupPhotoPicker,data.url);
+    } catch(err){setError(err instanceof Error?err.message:'Upload failed.');}
+    finally{setGroupPhotoBusy(false);if(groupPhotoInput.current)groupPhotoInput.current.value='';}
+  }
+  async function saveGroupPhoto(field:'cover'|'profile',url:string) {
+    setGroupPhotoBusy(true);setError('');
+    try {
+      const response=await fetch('/api/group',{method:'PATCH',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({field,url})});
+      const data=await response.json();if(!response.ok) throw new Error(data.error||'Could not update group photo.');
+      setGroupIdentity(current=>field==='cover'?{...current,coverPhotoUrl:url}:{...current,profilePhotoUrl:url});
+      setGroupPhotoPicker(null);setMessage(language==='bn'?'গ্রুপের ছবি আপডেট করা হয়েছে।':'Group photo updated.');
+    } catch(err){setError(err instanceof Error?err.message:'Could not update group photo.');}
+    finally{setGroupPhotoBusy(false);}
   }
 
   useEffect(() => {
@@ -577,12 +616,13 @@ export default function App() {
           {mode === 'home' ? (
             <div className="group-page">
               <section className="group-cover">
-                <div className="cover-art"><div className="cover-emblem"><Coffee size={42}/></div><span>CHAKSBOOK</span></div>
+                <div className="cover-art" style={groupIdentity.coverPhotoUrl?{backgroundImage:`url("${groupIdentity.coverPhotoUrl}")`,backgroundSize:'cover',backgroundPosition:'center'}:undefined}>{!groupIdentity.coverPhotoUrl && <><div className="cover-emblem"><Coffee size={42}/></div><span>CHAKSBOOK</span></>}{user?.role==='admin' && <button type="button" className="group-photo-edit cover-photo-edit" aria-label={language==='bn'?'কভার ছবি পরিবর্তন':'Change cover photo'} onClick={()=>openGroupPhotoPicker('cover')}><Camera size={19}/><span>{language==='bn'?'কভার ছবি সম্পাদনা':'Edit cover photo'}</span></button>}</div>
                 <div className="group-identity">
-                  <div className="group-avatar"><Coffee size={30}/></div>
+                  <div className="group-avatar">{groupIdentity.profilePhotoUrl?<img src={groupIdentity.profilePhotoUrl} alt="Group profile"/>:<Coffee size={30}/ >}{user?.role==='admin' && <button type="button" className="group-photo-edit avatar-photo-edit" aria-label={language==='bn'?'গ্রুপের প্রোফাইল ছবি পরিবর্তন':'Change group profile photo'} onClick={()=>openGroupPhotoPicker('profile')}><Camera size={16}/></button>}</div>
                   <div className="group-title"><h1>চা-খোর কল্যাণ সমিতি (চাকস)</h1><p>{language === 'bn' ? 'চা-খোরদের নিজস্ব অনলাইন কমিউনিটি' : 'The online community for tea lovers'}</p><small><Users size={14}/> {memberCount.toLocaleString()} {language === 'bn' ? 'জন সদস্য' : 'members'} · {language === 'bn' ? 'পাবলিক গ্রুপ' : 'Public group'}</small>{user && (user.role === 'admin' || user.role === 'moderator') && <button className="group-dashboard-button" onClick={() => { setMode('dashboard'); setAdminTab('overview'); setMessage(''); }}>{language === 'bn' ? 'ড্যাশবোর্ড' : 'Dashboard'}</button>}</div>
                   <div className="group-actions">{user ? <><button className="join-button" onClick={() => { setProfileUsername(user?.username || ''); setMode('profile'); }}>{language === 'bn' ? 'আপনার অ্যাকাউন্ট' : 'Your Account'}</button><button className="login-link" onClick={logout}>{language === 'bn' ? 'লগআউট' : 'Log Out'}</button></> : <><button className="join-button" onClick={() => setMode('register')}>{language === 'bn' ? 'যোগ দিন' : 'Join Group'}</button><button className="login-link" onClick={() => setMode('login')}>{language === 'bn' ? 'লগইন' : 'Log In'}</button></>}</div>
                 </div>
+                {groupPhotoPicker && <div className="group-photo-modal-backdrop" role="dialog" aria-modal="true" aria-label="Choose group photo"><section className="group-photo-modal"><header><h3>{groupPhotoPicker==='cover'?(language==='bn'?'কভার ছবি পরিবর্তন':'Change cover photo'):(language==='bn'?'প্রোফাইল ছবি পরিবর্তন':'Change profile photo')} </h3><button type="button" onClick={()=>setGroupPhotoPicker(null)} aria-label="Close"><X size={20}/></button></header><p>{language==='bn'?'গ্রুপে আগে শেয়ার করা ছবি বেছে নিন অথবা নতুন ছবি আপলোড করুন।':'Choose a photo already shared in the group, or upload a new one.'}</p><button type="button" className="join-button" disabled={groupPhotoBusy} onClick={()=>groupPhotoInput.current?.click()}><Camera size={16}/> {language==='bn'?'ছবি আপলোড করুন':'Upload a photo'}</button><input ref={groupPhotoInput} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={event=>{const file=event.target.files?.[0];if(file)uploadGroupPhoto(file);}}/>{groupPhotoChoices.length>0 && <><h4>{language==='bn'?'গ্রুপের বিদ্যমান ছবি':'Photos already shared in the group'}</h4><div className="group-photo-choices">{groupPhotoChoices.map((url,index)=><button type="button" key={url+'-'+index} disabled={groupPhotoBusy} onClick={()=>saveGroupPhoto(groupPhotoPicker,url)}><img src={url} alt="Existing group photo"/></button>)}</div></>}{groupPhotoBusy && <p className="admin-muted">{language==='bn'?'ছবি সংরক্ষণ হচ্ছে…':'Saving photo…'}</p>}{error && <p className="error-message">{error}</p>}</section></div>}
                 <nav className="group-nav"><button className={groupTab==='discussion'?'active':''} onClick={()=>setGroupTab('discussion')}>{language === 'bn' ? 'আলোচনা' : 'Discussion'}</button><button className={groupTab==='members'?'active':''} onClick={()=>setGroupTab('members')}>{language === 'bn' ? 'সদস্য' : 'Members'}</button><button className={groupTab==='media'?'active':''} onClick={()=>setGroupTab('media')}>{language === 'bn' ? 'মিডিয়া' : 'Media'}</button><button className={groupTab==='about'?'active':''} onClick={()=>setGroupTab('about')}>{language === 'bn' ? 'সম্পর্কে' : 'About'}</button></nav>
               </section>
               <div className="group-content">
