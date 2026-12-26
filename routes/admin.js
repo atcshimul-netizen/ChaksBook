@@ -98,7 +98,6 @@ router.post('/membership-requests/:id/decision', async (req, res) => {
   const requestId = Number(req.params.id);
   const decision = req.body?.decision;
   const reason = String(req.body?.reason || '').trim().slice(0, 1000);
-  const durationHours = Number(req.body?.durationHours);
   if (!Number.isSafeInteger(requestId) || requestId < 1 || !['approve','reject'].includes(decision)) {
     return res.status(400).json({ error: 'অনুরোধটি সঠিক নয়।' });
   }
@@ -202,6 +201,7 @@ router.patch('/members/:id/status', async (req, res) => {
   const userId = Number(req.params.id);
   const action = req.body?.action;
   const reason = String(req.body?.reason || '').trim().slice(0, 1000);
+  const durationHours = Number(req.body?.durationHours);
   if (!Number.isSafeInteger(userId) || userId < 1 || !['suspend', 'ban', 'restore'].includes(action)) {
     return res.status(400).json({ error: 'অনুরোধটি সঠিক নয়।' });
   }
