@@ -23,10 +23,42 @@ type User = {
 
 const API = '/api/auth';
 
+// API messages are currently stored in Bangla. Translate feedback for English UI.
+function localiseApiMessage(value: unknown, language: 'bn' | 'en'): string {
+  const message = typeof value === 'string' ? value : '';
+  if (language === 'bn' || !/[\\u0980-\\u09FF]/.test(message)) return message;
+  const translations: Array<[RegExp, string]> = [
+    [/অ্যাকাউন্ট তৈরি হয়েছে.*যাচাইকরণ ইমেইল পাঠানো যায়নি/, 'Your account was created, but the verification email could not be sent. Please try resending it.'],
+    [/অ্যাকাউন্ট তৈরি হয়েছে.*ইমেইলে পাঠানো লিংক দিয়ে.*যাচাই/, 'Your account has been created. Verify your email using the link we sent, then wait for admin approval.'],
+    [/আপনার ইমেইল ঠিকানা যাচাই সম্পন্ন হয়েছে/, 'Your email address has been verified. Please wait for an administrator to approve your membership.'],
+    [/যদি এই ইমেইলে যাচাই বাকি থাকা অ্যাকাউন্ট থাকে/, 'If an account with pending email verification exists for this address, a new verification link has been sent.'],
+    [/যদি এই ইমেইলে যাচাইকৃত অ্যাকাউন্ট থাকে/, 'If a verified account exists for this address, password-reset instructions have been sent.'],
+    [/পাসওয়ার্ড পরিবর্তন হয়েছে/, 'Your password has been changed. Please log in with your new password.'],
+    [/লগইন সফল হয়েছে.*সদস্যপদ.*অনুমোদনের অপেক্ষায়/, 'Login successful. Your membership is still waiting for admin approval.'],
+    [/লগইন সফল হয়েছে/, 'Login successful.'],
+    [/আপনি লগআউট করেছেন/, 'You have logged out.'],
+    [/যাচাইকরণ লিংকটি সঠিক নয়/, 'This verification link is invalid, has already been used, or has expired.'],
+    [/রিসেট লিংকটি সঠিক নয়/, 'This password-reset link is invalid, has already been used, or has expired.'],
+    [/পাসওয়ার্ড কমপক্ষে ১০ অক্ষরের হতে হবে/, 'Password must be at least 10 characters long.'],
+    [/সঠিক ইমেইল ঠিকানা দিন/, 'Please enter a valid email address.'],
+    [/এই ইমেইল দিয়ে আগে থেকেই একটি অ্যাকাউন্ট রয়েছে/, 'An account with this email address already exists. Please log in or reset your password.'],
+    [/ইমেইল অথবা পাসওয়ার্ড সঠিক নয়/, 'The email address or password is incorrect.'],
+    [/লগইন করার আগে ইমেইল যাচাই করুন/, 'Please verify your email before logging in.'],
+    [/আপনার অ্যাকাউন্ট সাময়িকভাবে স্থগিত/, 'Your account has been temporarily suspended.'],
+    [/এই অ্যাকাউন্টটি নিষিদ্ধ করা হয়েছে/, 'This account has been banned.'],
+    [/অনেকবার চেষ্টা করা হয়েছে/, 'Too many attempts. Please try again in 15 minutes.'],
+    [/নাম ২ থেকে ৮০ অক্ষরের মধ্যে হতে হবে/, 'Name must be between 2 and 80 characters.'],
+    [/ইমেইল ও পাসওয়ার্ড দিন/, 'Please enter your email address and password.'],
+    [/অনুরোধটি সম্পন্ন করা যায়নি/, 'The request could not be completed. Please try again.']
+  ];
+  return translations.find(([pattern]) => pattern.test(message))?.[1] || 'Something went wrong. Please try again.';
+}
+
 export default function App() {
   const [language, setLanguage] = useState<'bn' | 'en'>(() => {
-    try { return localStorage.getItem('chaksbook-language') === 'en' ? 'en' : 'bn'; }
-    catch { return 'bn'; }
+    const saved = localStorage.getItem('chaksbook-language');
+      return saved === 'bn' || saved === 'en' ? saved : 'en';
+    } catch { return 'en'; }
   });
   function changeLanguage(next: 'bn' | 'en') {
     setLanguage(next);
@@ -144,8 +176,8 @@ export default function App() {
       })
         .then(async response => {
           const data = await response.json();
-          if (!response.ok) throw new Error(data.error || 'যাচাই করা যায়নি।');
-          setMessage(data.message);
+          if (!response.ok) throw new Error(localiseApiMessage(data.error || 'যাচাই করা যায়নি।', language));
+          setMessage(localiseApiMessage(data.message, language));
           window.history.replaceState({}, '', '/verify-email');
         })
         .catch(err => setError(err.message))
@@ -194,7 +226,7 @@ export default function App() {
       setProfile(data.profile);
       setProfileUsername(data.profile.username);
       setProfileEditing(false);
-      setMessage(data.message);
+      setMessage(localiseApiMessage(data.message, language));
       setUser(current => current ? { ...current, displayName:data.profile.display_name, username:data.profile.username } : current);
     } catch(err) { setError(err instanceof Error ? err.message : 'Profile could not be saved.'); }
     finally { setProfileSaving(false); }
@@ -245,7 +277,7 @@ export default function App() {
       const response = await fetch('/api/admin/posts/' + postId + '/decision', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ decision, feedback }) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'সিদ্ধান্ত সংরক্ষণ করা যায়নি।');
-      setMessage(data.message);
+      setMessage(localiseApiMessage(data.message, language));
       const queue = await fetch('/api/admin/posts/pending', { credentials: 'include' });
       if (queue.ok) setPendingPosts((await queue.json()).posts);
       const summary = await fetch('/api/admin/overview', { credentials: 'include' });
@@ -269,7 +301,7 @@ export default function App() {
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'সিদ্ধান্ত সংরক্ষণ করা যায়নি।');
-      setMessage(data.message);
+      setMessage(localiseApiMessage(data.message, language));
       const refreshed = await fetch('/api/admin/membership-requests', { credentials: 'include' });
       const refreshedData = await refreshed.json();
       if (refreshed.ok) setRequests(refreshedData.requests);
@@ -329,10 +361,10 @@ export default function App() {
         body: JSON.stringify({ body: postDraft })
       });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error || 'পোস্ট জমা দেওয়া যায়নি।');
-      setPostDraft(''); setComposerOpen(false); setMessage(data.message);
+      if (!response.ok) throw new Error(localiseApiMessage(data.error || 'পোস্ট জমা দেওয়া যায়নি।', language));
+      setPostDraft(''); setComposerOpen(false); setMessage(localiseApiMessage(data.message, language));
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'একটি সমস্যা হয়েছে।');
+      setError(localiseApiMessage(err instanceof Error ? err.message : 'একটি সমস্যা হয়েছে।', language));
     } finally { setBusy(false); }
   }
 
@@ -341,9 +373,9 @@ export default function App() {
     try {
       const response = await fetch(`${API}/${action}`, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({email}) });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error || 'অনুরোধটি সম্পন্ন করা যায়নি।');
-      setMessage(data.message);
-    } catch (err) { setError(err instanceof Error ? err.message : 'একটি সমস্যা হয়েছে।'); }
+      if (!response.ok) throw new Error(localiseApiMessage(data.error || 'অনুরোধটি সম্পন্ন করা যায়নি।', language));
+      setMessage(localiseApiMessage(data.message, language));
+    } catch (err) { setError(localiseApiMessage(err instanceof Error ? err.message : 'একটি সমস্যা হয়েছে।', language)); }
     finally { setBusy(false); }
   }
 
@@ -353,9 +385,9 @@ export default function App() {
     try {
       const response = await fetch(`${API}/reset-password`, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({token,password:newPassword}) });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error || 'পাসওয়ার্ড পরিবর্তন করা যায়নি।');
-      setMessage(data.message); setNewPassword('');
-    } catch (err) { setError(err instanceof Error ? err.message : 'একটি সমস্যা হয়েছে।'); }
+      if (!response.ok) throw new Error(localiseApiMessage(data.error || 'পাসওয়ার্ড পরিবর্তন করা যায়নি।', language));
+      setMessage(localiseApiMessage(data.message, language)); setNewPassword('');
+    } catch (err) { setError(localiseApiMessage(err instanceof Error ? err.message : 'একটি সমস্যা হয়েছে।', language)); }
     finally { setBusy(false); }
   }
 
@@ -376,17 +408,17 @@ export default function App() {
         body: JSON.stringify(body)
       });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error || 'অনুরোধটি সম্পন্ন করা যায়নি।');
+      if (!response.ok) throw new Error(localiseApiMessage(data.error || 'অনুরোধটি সম্পন্ন করা যায়নি।', language));
       if (mode === 'register') {
-        setMessage(data.message);
+        setMessage(localiseApiMessage(data.message, language));
         setPassword('');
       } else {
         setUser(data.user);
         setMode('home');
-        setMessage(data.message);
+        setMessage(localiseApiMessage(data.message, language));
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'একটি সমস্যা হয়েছে।');
+      setError(localiseApiMessage(err instanceof Error ? err.message : 'একটি সমস্যা হয়েছে।', language));
     } finally {
       setBusy(false);
     }
@@ -441,7 +473,7 @@ export default function App() {
       await fetch(`${API}/logout`, { method: 'POST', credentials: 'include' });
       setUser(null);
       setMode('home');
-      setMessage('আপনি লগআউট করেছেন।');
+      setMessage(language === 'bn' ? 'আপনি লগআউট করেছেন।' : 'You have logged out.');
     } finally {
       setBusy(false);
     }
