@@ -29,12 +29,15 @@
     "@types/nodemailer": "^6.4.17",
     "bcryptjs": "^2.4.3",
     "@types/bcryptjs": "^2.4.6",
-    "express-rate-limit": "^7.5.0",
+    "express-rate-limit": "^8.7.6",
     "cookie-parser": "^1.4.7",
     "@types/cookie-parser": "^1.4.8",
     "multer": "^2.5.0"
   },
   "devDependencies": {
     "vite": "^6.4.6"
+  },
+  "overrides": {
+    "esbuild": "^0.28.1"
   }
 }
