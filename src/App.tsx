@@ -26,7 +26,7 @@ const API = '/api/auth';
 // API messages are currently stored in Bangla. Translate feedback for English UI.
 function localiseApiMessage(value: unknown, language: 'bn' | 'en'): string {
   const message = typeof value === 'string' ? value : '';
-  if (language === 'bn' || !/[\\u0980-\\u09FF]/.test(message)) return message;
+  if (language === 'bn' || !/[\u0980-\u09FF]/.test(message)) return message;
   const translations: Array<[RegExp, string]> = [
     [/অ্যাকাউন্ট তৈরি হয়েছে.*যাচাইকরণ ইমেইল পাঠানো যায়নি/, 'Your account was created, but the verification email could not be sent. Please try resending it.'],
     [/অ্যাকাউন্ট তৈরি হয়েছে.*ইমেইলে পাঠানো লিংক দিয়ে.*যাচাই/, 'Your account has been created. Verify your email using the link we sent, then wait for admin approval.'],
@@ -56,7 +56,8 @@ function localiseApiMessage(value: unknown, language: 'bn' | 'en'): string {
 
 export default function App() {
   const [language, setLanguage] = useState<'bn' | 'en'>(() => {
-    const saved = localStorage.getItem('chaksbook-language');
+    try {
+      const saved = localStorage.getItem('chaksbook-language');
       return saved === 'bn' || saved === 'en' ? saved : 'en';
     } catch { return 'en'; }
   });
