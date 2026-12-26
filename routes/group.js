@@ -36,12 +36,21 @@ router.get('/',async(_req,res)=>{
   res.json({coverPhotoUrl:settings.cover_photo_url||null,profilePhotoUrl:settings.profile_photo_url||null});
 });
 router.get('/media',requireAdmin,async(_req,res)=>{
-  const [rows]=await getDatabasePool().query(
-    `SELECT DISTINCT pa.media_url FROM post_attachments pa
-     JOIN posts p ON p.id=pa.post_id
-     WHERE p.status='published' AND p.deleted_at IS NULL
-     ORDER BY pa.media_url DESC LIMIT 100`);
-  res.json({photos:rows.map(row=>row.media_url)});
+  try {
+    const [rows]=await getDatabasePool().query(
+      `SELECT pa.media_url
+       FROM post_attachments pa
+       INNER JOIN posts p ON p.id=pa.post_id
+       WHERE p.status='published' AND p.deleted_at IS NULL
+         AND pa.media_url IS NOT NULL AND pa.media_url <> ''
+       GROUP BY pa.media_url
+       ORDER BY MAX(pa.created_at) DESC
+       LIMIT 100`);
+    return res.json({photos:rows.map(row=>row.media_url)});
+  } catch(error) {
+    console.error('Could not load existing group photos:',error);
+    return res.status(500).json({error:'Could not load existing group photos. You can still upload a new photo.'});
+  }
 });
 router.post('/upload',requireAdmin,(req,res)=>{
   upload.single('photo')(req,res,async error=>{
