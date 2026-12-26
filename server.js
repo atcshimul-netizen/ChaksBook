@@ -9,6 +9,7 @@ import profileRoutes from './routes/profile.js';
 import interactionRoutes from './routes/interactions.js';
 import notificationRoutes from './routes/notifications.js';
 import memberRoutes from './routes/members.js';
+import groupRoutes from './routes/group.js';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { getDatabasePool, isDatabaseConfigured } from './db.js';
@@ -34,6 +35,8 @@ app.use('/api/profile', profileRoutes);
 app.use('/api', interactionRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/members', memberRoutes);
+app.use('/api/group', groupRoutes);
+app.use('/uploads', express.static(path.join(__dirname, 'uploads'), { maxAge: '7d', immutable: true }));
 
 app.get('/api/health', async (_req, res) => {
   const base = {
