@@ -13,6 +13,7 @@ import groupRoutes from './routes/group.js';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { getDatabasePool, isDatabaseConfigured } from './db.js';
+import { uploadsRoot } from './storage.js';
 import { runMigrations } from './migrate.js';
 import { isEmailConfigured, verifyEmailTransport } from './services/email.js';
 
@@ -36,7 +37,7 @@ app.use('/api', interactionRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/members', memberRoutes);
 app.use('/api/group', groupRoutes);
-app.use('/uploads', express.static(path.join(__dirname, 'uploads'), { maxAge: '7d', immutable: true }));
+app.use('/uploads', express.static(uploadsRoot, { maxAge: '7d', immutable: true }));
 
 app.get('/api/health', async (_req, res) => {
   const base = {
