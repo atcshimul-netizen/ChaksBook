@@ -101,7 +101,7 @@ router.patch('/me', async (req, res) => {
   if (displayName.length < 2 || displayName.length > 80) return res.status(400).json({ error: 'নাম ২ থেকে ৮০ অক্ষরের মধ্যে হতে হবে।' });
   if (bio.length > 500 || location.length > 120 || website.length > 255) return res.status(400).json({ error: 'প্রোফাইলের কোনো তথ্য নির্ধারিত সীমা ছাড়িয়েছে।' });
   for (const url of [avatarUrl, coverUrl]) {
-    if (url && (url.length > 2048 || !/^https:\/\//i.test(url) && !url.startsWith('/uploads/profiles/'))) return res.status(400).json({ error: 'Choose a valid profile image.' });
+    if (url && (url.length > 2048 || !/^https:\/\//i.test(url) && !url.startsWith('/uploads/'))) return res.status(400).json({ error: 'Choose a valid profile image.' });
   }
   if (website && !/^https?:\/\//i.test(website)) return res.status(400).json({ error: 'Website link must start with http:// or https://.' });
   try {
