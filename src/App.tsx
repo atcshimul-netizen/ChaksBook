@@ -253,8 +253,17 @@ export default function App() {
   async function openGroupPhotoPicker(target:'cover'|'profile') {
     setGroupPhotoPicker(target);
     setError(''); setMessage('');
-    try { const response=await fetch('/api/group/media',{credentials:'include'}); const data=await response.json(); if(!response.ok) throw new Error(data.error||'Could not load group photos.'); setGroupPhotoChoices(data.photos||[]); }
-    catch(err){setGroupPhotoChoices([]);setError(err instanceof Error?err.message:'Could not load group photos.');}
+    try {
+      const response=await fetch('/api/group/media',{credentials:'include'});
+      const contentType=response.headers.get('content-type')||'';
+      if(!contentType.includes('application/json')) throw new Error('The group photo library is temporarily unavailable. You can still upload a new photo below.');
+      const data=await response.json();
+      if(!response.ok) throw new Error(data.error||'Could not load group photos.');
+      setGroupPhotoChoices(data.photos||[]);
+    } catch(err) {
+      setGroupPhotoChoices([]);
+      setError(err instanceof Error?err.message:'The group photo library is temporarily unavailable. You can still upload a new photo below.');
+    }
   }
   async function uploadGroupPhoto(file:File) {
     if(!groupPhotoPicker) return;
@@ -264,6 +273,8 @@ export default function App() {
     try {
       const form=new FormData();form.append('photo',file);
       const response=await fetch('/api/group/upload',{method:'POST',credentials:'include',body:form});
+      const contentType=response.headers.get('content-type')||'';
+      if(!contentType.includes('application/json')) throw new Error(`Upload endpoint returned an unexpected response (HTTP ${response.status}). Please check the Hostinger application deployment.`);
       const data=await response.json();if(!response.ok) throw new Error(data.error||'Upload failed.');
       await saveGroupPhoto(groupPhotoPicker,data.url);
     } catch(err){setError(err instanceof Error?err.message:'Upload failed.');}
