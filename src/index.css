@@ -292,7 +292,7 @@ footer span { padding: 0 5px; color: #16834a; }
 .profile-cover>span { color:#ffffffd9; font-size:34px; font-weight:800; letter-spacing:5px; }
 .profile-avatar { position:absolute; left:32px; bottom:-48px; width:132px; height:132px; display:grid; place-items:center; overflow:hidden; border:5px solid white; border-radius:50%; background:#eaf4ed; color:#16834a; font-size:42px; font-weight:700; }
 .profile-avatar img { width:100%; height:100%; object-fit:cover; }
-.profile-heading { min-height:150px; display:flex; align-items:center; justify-content:space-between; gap:20px; padding:58px 30px 22px; border-bottom:1px solid #edf1ed; }
+.profile-heading { min-height:150px; display:flex; align-items:center; justify-content:space-between; gap:20px; padding:92px 30px 22px; border-bottom:1px solid #edf1ed; }
 .profile-heading h1 { margin:0 0 2px; color:#17251d; font:700 27px 'Hind Siliguri',sans-serif; letter-spacing:0; }
 .profile-heading p { margin:0 0 8px; color:#78857b; font:13px Inter,sans-serif; }
 .profile-bio { max-width:650px; color:#405247; font:14px/1.7 'Hind Siliguri',sans-serif; }
@@ -877,8 +877,22 @@ body { background:#f0f2f5; color:#1c1e21; }
   border-radius:9px;
   font:600 13px 'Hind Siliguri',sans-serif;
 }
-.profile-avatar { overflow:visible; }
-.profile-avatar > img { width:100%; height:100%; object-fit:cover; border-radius:50%; }
+.profile-avatar {
+  display:block;
+  overflow:visible;
+  isolation:isolate;
+}
+.profile-avatar > img {
+  position:absolute;
+  inset:0;
+  display:block;
+  width:100%;
+  height:100%;
+  object-fit:cover;
+  border-radius:50%;
+  clip-path:circle(50%);
+}
+.profile-avatar-edit { z-index:2; }
 .profile-avatar-edit {
   position:absolute;
   right:0;
@@ -895,7 +909,7 @@ body { background:#f0f2f5; color:#1c1e21; }
   .profile-cover-edit span { display:none; }
   .profile-avatar { left:16px; bottom:-38px; width:104px; height:104px; }
   .profile-avatar-edit { width:32px; height:32px; }
-  .profile-heading { align-items:flex-start; flex-direction:column; gap:12px; padding:50px 16px 18px; }
+  .profile-heading { align-items:flex-start; flex-direction:column; gap:12px; padding:78px 16px 18px; }
   .profile-heading h1 { font-size:23px; }
   .profile-edit-form { grid-template-columns:1fr; margin:14px 12px; padding:15px; }
   .profile-edit-form h3,.profile-edit-form label:has(textarea),.profile-form-actions,.profile-photo-hint { grid-column:1; }
