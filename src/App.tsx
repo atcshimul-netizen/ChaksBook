@@ -672,7 +672,7 @@ export default function App() {
                 </label>
                 {error && <p className="error-message" role="alert">{error}</p>}
                 {message && <p className="success-message" role="status">{message}</p>}
-                <button className="primary-button" type="submit" disabled={busy}>{busy ? 'অপেক্ষা করুন…' : mode === 'register' ? 'Create Account' : 'Log In'}</button>
+                <button className="primary-button" type="submit" disabled={busy}>{busy ? (language === 'bn' ? 'অপেক্ষা করুন…' : 'Please wait…') : mode === 'register' ? 'Create Account' : 'Log In'}</button>
               </form>
               {mode === 'register' && <button type="button" className="login-link" onClick={()=>{setMode('resend');setError('');setMessage('');}}>{language === 'bn' ? 'যাচাইকরণ ইমেইল পাননি? আবার পাঠান' : 'Didn’t receive the verification email? Resend it'}</button>}
               <p className="form-footnote">{language === 'bn' ? 'ইমেইল যাচাই এবং অ্যাডমিনের সদস্যপদ অনুমোদন ছাড়া পোস্ট বা মন্তব্য করা যাবে না।' : 'You must verify your email and have your membership approved by an admin before you can post or comment.'}</p>
