@@ -7,7 +7,7 @@ type FeedPost = { id:number; body:string|null; isPinned:boolean; isFeatured:bool
 type CommentItem = { id:number; parentId:number|null; body:string; createdAt:string; edited:boolean; deleted:boolean; author:{id:number;username:string;name:string;avatarUrl:string|null}; reactionCount:number; myReaction:string|null };
 type PendingPost = { id:number; body:string; created_at:string; author_name:string };
 type MembershipRequest = { request_id: number; user_id: number; display_name: string; email: string; requested_at: string };
-type AdminMember = { id:number; display_name:string; email:string|null; username:string; avatar_url:string|null; role:'member'|'moderator'|'admin'; account_status:'pending'|'active'|'suspended'|'banned'; email_verified_at:string|null; created_at:string; last_login_at:string|null; ban_reason:string|null; banned_at:string|null };
+type AdminMember = { id:number; display_name:string; email:string|null; username:string; avatar_url:string|null; role:'member'|'moderator'|'admin'; account_status:'pending'|'active'|'suspended'|'banned'; email_verified_at:string|null; created_at:string; last_login_at:string|null; ban_reason:string|null; banned_at:string|null; suspended_until:string|null };
 
 type MemberProfile = { id:number; username:string; display_name:string; avatar_url:string|null; cover_url:string|null; bio:string|null; location:string|null; website:string|null; role:string; created_at?:string };
 type ProfilePost = { id:number; body:string|null; published_at:string };
@@ -99,10 +99,14 @@ export default function App() {
   const [profileEditing, setProfileEditing] = useState(false);
   const [profileSaving, setProfileSaving] = useState(false);
   const [profileForm, setProfileForm] = useState({ username:'', displayName:'', bio:'', location:'', website:'', avatarUrl:'', coverUrl:'' });
-  const [adminTab, setAdminTab] = useState<'overview' | 'posts' | 'members' | 'directory' | 'activity'>('overview');
+  const [adminTab, setAdminTab] = useState<'overview' | 'posts' | 'members' | 'directory' | 'suspended' | 'banned' | 'activity'>('overview');
   const [overview, setOverview] = useState<AdminOverview | null>(null);
   const [requests, setRequests] = useState<MembershipRequest[]>([]);
   const [adminMembers, setAdminMembers] = useState<AdminMember[]>([]);
+  const [suspendedMembers, setSuspendedMembers] = useState<AdminMember[]>([]);
+  const [bannedMembers, setBannedMembers] = useState<AdminMember[]>([]);
+  const [groupTab, setGroupTab] = useState<'discussion'|'members'|'media'|'about'>('discussion');
+  const [groupMembers, setGroupMembers] = useState<Array<{id:number;display_name:string;username:string;avatar_url:string|null;role:string}>>([]);
   const [pendingPosts, setPendingPosts] = useState<PendingPost[]>([]);
   const [activityRows, setActivityRows] = useState<ActivityEntry[]>([]);
   const [adminBusy, setAdminBusy] = useState(false);
@@ -263,6 +267,13 @@ export default function App() {
           if (!memberResponse.ok) throw new Error(memberData.error || 'Member directory could not be loaded.');
           setAdminMembers(memberData.members || []);
         }
+        if (adminTab === 'suspended' || adminTab === 'banned') {
+          const endpoint = adminTab === 'suspended' ? '/api/admin/members/suspended' : '/api/admin/members/banned';
+          const response = await fetch(endpoint, { credentials: 'include' });
+          const data = await response.json();
+          if (!response.ok) throw new Error(data.error || 'Could not load member list.');
+          if (adminTab === 'suspended') setSuspendedMembers(data.members || []); else setBannedMembers(data.members || []);
+        }
         if (adminTab === 'activity') {
           const activityResponse = await fetch('/api/admin/activity', { credentials: 'include' });
           const activityData = await activityResponse.json();
@@ -299,15 +310,26 @@ export default function App() {
   async function manageMember(memberId:number, action:'suspend'|'ban'|'restore') {
     const reason = action === 'restore' ? '' : window.prompt(action === 'ban' ? 'Why are you banning this member?' : 'Why are you suspending this member?');
     if (action !== 'restore' && !reason?.trim()) return;
+    let durationHours: number | undefined;
+    if (action === 'suspend') {
+      const choice = window.prompt('Suspension duration:\\n1. 12 hours\\n2. 24 hours\\n3. 3 days\\n4. 7 days\\n5. 15 days\\n6. 30 days', '2');
+      const durations: Record<string, number> = {'1':12,'2':24,'3':72,'4':168,'5':360,'6':720};
+      if (!choice || !durations[choice.trim()]) return;
+      durationHours = durations[choice.trim()];
+    }
     setAdminBusy(true); setAdminError('');
     try {
-      const response = await fetch('/api/admin/members/' + memberId + '/status', { method:'PATCH', credentials:'include', headers:{'Content-Type':'application/json'}, body:JSON.stringify({action,reason}) });
+      const response = await fetch('/api/admin/members/' + memberId + '/status', { method:'PATCH', credentials:'include', headers:{'Content-Type':'application/json'}, body:JSON.stringify({action,reason,durationHours}) });
       const data = await response.json();
       if (!response.ok) throw new Error(localiseApiMessage(data.error || 'Could not update member.', language));
       setMessage(localiseApiMessage(data.message, language));
       const refreshed = await fetch('/api/admin/members', {credentials:'include'});
       const refreshedData = await refreshed.json();
       if (refreshed.ok) setAdminMembers(refreshedData.members || []);
+      const suspended = await fetch('/api/admin/members/suspended', {credentials:'include'});
+      if (suspended.ok) setSuspendedMembers((await suspended.json()).members || []);
+      const banned = await fetch('/api/admin/members/banned', {credentials:'include'});
+      if (banned.ok) setBannedMembers((await banned.json()).members || []);
     } catch(err) { setAdminError(err instanceof Error ? err.message : 'Could not update member.'); }
     finally { setAdminBusy(false); }
   }
@@ -535,7 +557,7 @@ export default function App() {
                   <div className="group-title"><h1>চা-খোর কল্যাণ সমিতি (চাকস)</h1><p>{language === 'bn' ? 'চা-খোরদের নিজস্ব অনলাইন কমিউনিটি' : 'The online community for tea lovers'}</p><small><Users size={14}/> {memberCount.toLocaleString()} {language === 'bn' ? 'জন সদস্য' : 'members'} · {language === 'bn' ? 'পাবলিক গ্রুপ' : 'Public group'}</small>{user && (user.role === 'admin' || user.role === 'moderator') && <button className="group-dashboard-button" onClick={() => { setMode('dashboard'); setAdminTab('overview'); setMessage(''); }}>{language === 'bn' ? 'ড্যাশবোর্ড' : 'Dashboard'}</button>}</div>
                   <div className="group-actions">{user ? <><button className="join-button" onClick={() => { setProfileUsername(user?.username || ''); setMode('profile'); }}>{language === 'bn' ? 'আপনার অ্যাকাউন্ট' : 'Your Account'}</button><button className="login-link" onClick={logout}>{language === 'bn' ? 'লগআউট' : 'Log Out'}</button></> : <><button className="join-button" onClick={() => setMode('register')}>{language === 'bn' ? 'যোগ দিন' : 'Join Group'}</button><button className="login-link" onClick={() => setMode('login')}>{language === 'bn' ? 'লগইন' : 'Log In'}</button></>}</div>
                 </div>
-                <nav className="group-nav"><button className="active">{language === 'bn' ? 'আলোচনা' : 'Discussion'}</button><button disabled>{language === 'bn' ? 'সদস্য' : 'Members'}</button><button disabled>{language === 'bn' ? 'মিডিয়া' : 'Media'}</button><button disabled>{language === 'bn' ? 'সম্পর্কে' : 'About'}</button></nav>
+                <nav className="group-nav"><button className={groupTab==='discussion'?'active':''} onClick={()=>setGroupTab('discussion')}>{language === 'bn' ? 'আলোচনা' : 'Discussion'}</button><button className={groupTab==='members'?'active':''} onClick={()=>setGroupTab('members')}>{language === 'bn' ? 'সদস্য' : 'Members'}</button><button className={groupTab==='media'?'active':''} onClick={()=>setGroupTab('media')}>{language === 'bn' ? 'মিডিয়া' : 'Media'}</button><button className={groupTab==='about'?'active':''} onClick={()=>setGroupTab('about')}>{language === 'bn' ? 'সম্পর্কে' : 'About'}</button></nav>
               </section>
               <div className="group-content">
                 <aside className="group-sidebar">
@@ -636,6 +658,8 @@ export default function App() {
                 <button className={adminTab === 'posts' ? 'selected' : ''} onClick={() => { setAdminTab('posts'); setMessage(''); }}>{language === 'bn' ? 'পোস্ট' : 'Posts'}</button>
                 <button className={adminTab === 'members' ? 'selected' : ''} onClick={() => { setAdminTab('members'); setMessage(''); }}>{language === 'bn' ? 'সদস্যপদ অনুরোধ' : 'Membership Requests'}</button>
                 <button className={adminTab === 'directory' ? 'selected' : ''} onClick={() => { setAdminTab('directory'); setMessage(''); }}>{language === 'bn' ? 'সকল সদস্য' : 'All Members'}</button>
+                <button className={adminTab === 'suspended' ? 'selected' : ''} onClick={() => { setAdminTab('suspended'); setMessage(''); }}>{language === 'bn' ? 'স্থগিত সদস্য' : 'Suspended'}</button>
+                <button className={adminTab === 'banned' ? 'selected' : ''} onClick={() => { setAdminTab('banned'); setMessage(''); }}>{language === 'bn' ? 'নিষিদ্ধ সদস্য' : 'Banned'}</button>
                 <button className={adminTab === 'activity' ? 'selected' : ''} onClick={() => { setAdminTab('activity'); setMessage(''); }}>{language === 'bn' ? 'অ্যাক্টিভিটি লগ' : 'Activity Log'}</button>
               </nav>
               {adminBusy && <p className="admin-muted">{language === 'bn' ? 'তথ্য লোড হচ্ছে…' : 'Loading…'}</p>}
@@ -670,6 +694,7 @@ export default function App() {
                   </div>) : <p className="admin-muted">{language === 'bn' ? 'কোনো সদস্য পাওয়া যায়নি।' : 'No members found.'}</p>}
                 </div>
               )}
+              {(adminTab === 'suspended' || adminTab === 'banned') && <div className="admin-panel"><h3>{adminTab === 'suspended' ? (language === 'bn' ? 'স্থগিত সদস্য' : 'Suspended Members') : (language === 'bn' ? 'নিষিদ্ধ সদস্য' : 'Banned Members')}</h3>{(adminTab === 'suspended' ? suspendedMembers : bannedMembers).length ? (adminTab === 'suspended' ? suspendedMembers : bannedMembers).map(member=><div className="request-row" key={member.id}><div className="request-person"><strong>{member.display_name}</strong><span>{member.email || '—'} · @{member.username}</span><small>{adminTab === 'suspended' ? (language === 'bn' ? 'স্থগিতের শেষ সময়: ' : 'Suspension ends: ') + (member.suspended_until ? new Date(member.suspended_until).toLocaleString() : '—') : (language === 'bn' ? 'নিষেধাজ্ঞার কারণ: ' : 'Ban reason: ') + (member.ban_reason || '—')}</small></div>{user.role === 'admin' && <div className="request-actions"><button disabled={adminBusy} onClick={()=>manageMember(member.id,'restore')}>{language === 'bn'?'পুনরায় সক্রিয়':'Restore access'}</button></div>}</div>) : <p className="admin-muted">{language === 'bn'?'কোনো সদস্য নেই।':'No members in this list.'}</p>}</div>}
               {adminTab === 'activity' && (
                 <div className="admin-panel"><h3>{language === 'bn' ? 'অ্যাক্টিভিটি লগ' : 'Activity Log'}</h3>{activityRows.length ? activityRows.map(item => <div className="activity-row" key={item.id}><strong>{item.actor_name || 'System'}</strong><span>{item.action_type.replaceAll('_',' ')}</span><small>{new Date(item.created_at).toLocaleString()}</small></div>) : <p className="admin-muted">{language === 'bn' ? 'এখনো কোনো কার্যক্রম নেই।' : 'No activity yet.'}</p>}</div>
               )}
