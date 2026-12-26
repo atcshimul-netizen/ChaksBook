@@ -270,7 +270,7 @@ router.post('/login', authLimiter, async (req, res) => {
 
   const pool = getDatabasePool();
   const [rows] = await pool.execute(
-    'SELECT id, email, password_hash, display_name, username, avatar_url, preferred_language, account_status, role, email_verified_at FROM users WHERE email = ? AND deleted_at IS NULL LIMIT 1',
+    'SELECT id, email, password_hash, display_name, username, avatar_url, preferred_language, account_status, suspended_until, role, email_verified_at FROM users WHERE email = ? AND deleted_at IS NULL LIMIT 1',
     [email]
   );
   const user = rows[0];
@@ -282,6 +282,16 @@ router.post('/login', authLimiter, async (req, res) => {
 
   if (!valid) return res.status(401).json({ error: 'ইমেইল অথবা পাসওয়ার্ড সঠিক নয়।' });
   if (!user.email_verified_at) return res.status(403).json({ error: 'লগইন করার আগে ইমেইল যাচাই করুন।' });
+  if (user.account_status === 'suspended' && user.suspended_until && new Date(user.suspended_until).getTime() <= Date.now()) {
+    const [membershipRows] = await pool.execute(
+      "SELECT status FROM membership_requests WHERE user_id = ? ORDER BY id DESC LIMIT 1",
+      [user.id]
+    );
+    const restoredStatus = membershipRows[0]?.status === 'approved' ? 'active' : 'pending';
+    await pool.execute('UPDATE users SET account_status = ?, suspended_until = NULL WHERE id = ?', [restoredStatus, user.id]);
+    user.account_status = restoredStatus;
+    user.suspended_until = null;
+  }
   if (user.account_status === 'suspended') return res.status(403).json({ error: 'আপনার অ্যাকাউন্ট সাময়িকভাবে স্থগিত।' });
   if (user.account_status === 'banned') return res.status(403).json({ error: 'এই অ্যাকাউন্টটি নিষিদ্ধ করা হয়েছে।' });
 
