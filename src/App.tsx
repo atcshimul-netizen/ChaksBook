@@ -33,7 +33,7 @@ export default function App() {
     try { localStorage.setItem('chaksbook-language', next); } catch { /* storage may be unavailable */ }
     document.documentElement.lang = next;
   }
-  const [mode, setMode] = useState<'home' | 'login' | 'register' | 'verify' | 'account' | 'profile' | 'dashboard'>(() => {
+  const [mode, setMode] = useState<'home' | 'login' | 'register' | 'verify' | 'resend' | 'forgot' | 'reset' | 'account' | 'profile' | 'dashboard'>(() => {
     const path = window.location.pathname;
     if (path === '/login') return 'login';
     if (path === '/join') return 'register';
@@ -41,12 +41,16 @@ export default function App() {
     if (path === '/account') return 'account';
     if (path.startsWith('/u/')) return 'profile';
     if (path === '/verify-email') return 'verify';
+    if (path === '/resend-verification') return 'resend';
+    if (path === '/forgot-password') return 'forgot';
+    if (path === '/reset-password') return 'reset';
     return 'home';
   });
   const skipNextHistoryPush = useRef(true);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -90,7 +94,7 @@ export default function App() {
   const verificationToken = new URLSearchParams(window.location.search).get('token');
 
   const pathForMode = (next: typeof mode) => ({
-    home: '/', login: '/login', register: '/join', verify: '/verify-email',
+    home: '/', login: '/login', register: '/join', verify: '/verify-email', resend: '/resend-verification', forgot: '/forgot-password', reset: '/reset-password',
     account: '/account', profile: profileUsername ? '/u/' + encodeURIComponent(profileUsername) : '/account', dashboard: '/dashboard'
   })[next];
 
@@ -102,7 +106,10 @@ export default function App() {
         : path === '/dashboard' ? 'dashboard'
         : path === '/account' ? 'account'
         : path.startsWith('/u/') ? 'profile'
-        : path === '/verify-email' ? 'verify' : 'home';
+        : path === '/verify-email' ? 'verify'
+        : path === '/resend-verification' ? 'resend'
+        : path === '/forgot-password' ? 'forgot'
+        : path === '/reset-password' ? 'reset' : 'home';
       skipNextHistoryPush.current = true;
       if (path.startsWith('/u/')) setProfileUsername(decodeURIComponent(path.slice(3)));
       setMode(next);
@@ -126,6 +133,7 @@ export default function App() {
 
 
   useEffect(() => {
+    if (window.location.pathname === '/reset-password') setMode('reset');
     if (window.location.pathname === '/verify-email' && verificationToken) {
       setMode('verify');
       setBusy(true);
@@ -328,6 +336,29 @@ export default function App() {
     } finally { setBusy(false); }
   }
 
+  async function submitEmailAction(event: FormEvent, action: 'resend-verification' | 'request-password-reset') {
+    event.preventDefault(); setBusy(true); setError(''); setMessage('');
+    try {
+      const response = await fetch(`${API}/${action}`, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({email}) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'অনুরোধটি সম্পন্ন করা যায়নি।');
+      setMessage(data.message);
+    } catch (err) { setError(err instanceof Error ? err.message : 'একটি সমস্যা হয়েছে।'); }
+    finally { setBusy(false); }
+  }
+
+  async function submitPasswordReset(event: FormEvent) {
+    event.preventDefault(); setBusy(true); setError(''); setMessage('');
+    const token = new URLSearchParams(window.location.search).get('token') || '';
+    try {
+      const response = await fetch(`${API}/reset-password`, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({token,password:newPassword}) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'পাসওয়ার্ড পরিবর্তন করা যায়নি।');
+      setMessage(data.message); setNewPassword('');
+    } catch (err) { setError(err instanceof Error ? err.message : 'একটি সমস্যা হয়েছে।'); }
+    finally { setBusy(false); }
+  }
+
   async function submit(event: FormEvent) {
     event.preventDefault();
     setBusy(true);
@@ -482,6 +513,28 @@ export default function App() {
                 {commentPost.commentsLocked ? <p className="comments-locked">{language==='bn'?'এই পোস্টে মন্তব্য বন্ধ রাখা হয়েছে।':'Comments are turned off.'}</p> : user?.accountStatus==='active' ? <form className="comment-composer" onSubmit={submitComment}>{replyTo && <div className="replying-to">{language==='bn'?'রিপ্লাই দিচ্ছেন':'Replying to'} {replyTo.author.name} <button type="button" onClick={()=>setReplyTo(null)}>×</button></div>}<textarea value={commentDraft} onChange={e=>setCommentDraft(e.target.value)} placeholder={language==='bn'?'মন্তব্য লিখুন…':'Write a comment…'} maxLength={5000}/><button type="submit" disabled={commentBusy||!commentDraft.trim()}>{commentBusy?'…':(language==='bn'?'পোস্ট করুন':'Comment')}</button></form> : <div className="comments-locked">{language==='bn'?'মন্তব্য করতে লগইন করুন।':'Log in to comment.'}<button onClick={()=>{setCommentPost(null);setMode('login');}}>Log in</button></div>}
               </div></div>}
             </div>
+          ) : mode === 'resend' || mode === 'forgot' ? (
+            <div className="auth-result">
+              <span className="result-icon"><Mail size={23} /></span>
+              <h2>{mode === 'resend' ? (language === 'bn' ? 'যাচাইকরণ ইমেইল আবার পাঠান' : 'Resend verification email') : (language === 'bn' ? 'পাসওয়ার্ড ভুলে গেছেন?' : 'Forgot password?')}</h2>
+              <p>{mode === 'resend' ? (language === 'bn' ? 'আপনার অ্যাকাউন্টের ইমেইল ঠিকানাটি দিন।' : 'Enter the email address used for your account.') : (language === 'bn' ? 'আপনার যাচাইকৃত ইমেইলে পাসওয়ার্ড রিসেটের লিংক পাঠানো হবে।' : 'We’ll send a password reset link if the email belongs to a verified account.')}</p>
+              <form onSubmit={event => submitEmailAction(event, mode === 'resend' ? 'resend-verification' : 'request-password-reset')}>
+                <label className="field"><span>{language === 'bn' ? 'ইমেইল ঠিকানা' : 'Email Address'}</span><div className="input-wrap"><Mail size={18}/><input type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="name@example.com" required autoComplete="email"/></div></label>
+                {error && <p className="error-message" role="alert">{error}</p>}{message && <p className="success-message" role="status">{message}</p>}
+                <button className="primary-button" type="submit" disabled={busy}>{busy ? '…' : (mode === 'resend' ? (language === 'bn' ? 'আবার পাঠান' : 'Send verification email') : (language === 'bn' ? 'রিসেট লিংক পাঠান' : 'Send reset link'))}</button>
+              </form>
+              <button className="login-link" onClick={()=>{setMode('login');setError('');setMessage('');}}>{language === 'bn' ? 'লগইনে ফিরে যান' : 'Back to Log In'}</button>
+            </div>
+          ) : mode === 'reset' ? (
+            <div className="auth-result">
+              <span className="result-icon"><LockKeyhole size={23}/></span><h2>{language === 'bn' ? 'নতুন পাসওয়ার্ড দিন' : 'Set a new password'}</h2>
+              <form onSubmit={submitPasswordReset}>
+                <label className="field"><span>{language === 'bn' ? 'নতুন পাসওয়ার্ড' : 'New password'}</span><div className="input-wrap"><LockKeyhole size={18}/><input type="password" value={newPassword} onChange={e=>setNewPassword(e.target.value)} minLength={10} maxLength={72} required autoComplete="new-password" placeholder={language === 'bn' ? 'কমপক্ষে ১০ অক্ষর' : 'At least 10 characters'}/></div></label>
+                {error && <p className="error-message" role="alert">{error}</p>}{message && <p className="success-message" role="status">{message}</p>}
+                <button className="primary-button" type="submit" disabled={busy}>{busy ? '…' : (language === 'bn' ? 'পাসওয়ার্ড পরিবর্তন করুন' : 'Change password')}</button>
+              </form>
+              <button className="login-link" onClick={()=>{setMode('login');setError('');setMessage('');}}>{language === 'bn' ? 'লগইনে ফিরে যান' : 'Back to Log In'}</button>
+            </div>
           ) : mode === 'verify' ? (
             <div className="auth-result">
               <span className="result-icon"><Mail size={23} /></span>
@@ -568,6 +621,7 @@ export default function App() {
               </div>
               <h2>{mode === 'register' ? 'Join ChaksBook' : 'Log in to your account'}</h2>
               <p className="form-subtitle">{mode === 'register' ? 'Create an account and verify your email address.' : 'Welcome back to the Chakosh community.'}</p>
+              {mode === 'login' && <div className="auth-extra-links"><button type="button" className="login-link" onClick={()=>{setMode('forgot');setError('');setMessage('');}}>Forgot password?</button><button type="button" className="login-link" onClick={()=>{setMode('resend');setError('');setMessage('');}}>Resend verification email</button></div>}
               <form onSubmit={submit}>
                 {mode === 'register' && (
                   <label className="field">
@@ -587,6 +641,7 @@ export default function App() {
                 {message && <p className="success-message" role="status">{message}</p>}
                 <button className="primary-button" type="submit" disabled={busy}>{busy ? 'অপেক্ষা করুন…' : mode === 'register' ? 'Create Account' : 'Log In'}</button>
               </form>
+              {mode === 'register' && <button type="button" className="login-link" onClick={()=>{setMode('resend');setError('');setMessage('');}}>{language === 'bn' ? 'যাচাইকরণ ইমেইল পাননি? আবার পাঠান' : 'Didn’t receive the verification email? Resend it'}</button>}
               <p className="form-footnote">{language === 'bn' ? 'ইমেইল যাচাই এবং অ্যাডমিনের সদস্যপদ অনুমোদন ছাড়া পোস্ট বা মন্তব্য করা যাবে না।' : 'You must verify your email and have your membership approved by an admin before you can post or comment.'}</p>
             </>
           )}
