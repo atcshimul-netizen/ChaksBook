@@ -101,6 +101,7 @@ export default function App() {
   const [profileForm, setProfileForm] = useState({ username:'', displayName:'', bio:'', location:'', website:'', avatarUrl:'', coverUrl:'' });
   const [adminTab, setAdminTab] = useState<'overview' | 'posts' | 'members' | 'directory' | 'activity'>('overview');
   const [memberListTab, setMemberListTab] = useState<'all'|'suspended'|'banned'>('all');
+  const [openMemberMenu, setOpenMemberMenu] = useState<number|null>(null);
   const [overview, setOverview] = useState<AdminOverview | null>(null);
   const [requests, setRequests] = useState<MembershipRequest[]>([]);
   const [adminMembers, setAdminMembers] = useState<AdminMember[]>([]);
@@ -341,6 +342,21 @@ export default function App() {
       const banned = await fetch('/api/admin/members/banned', {credentials:'include'});
       if (banned.ok) setBannedMembers((await banned.json()).members || []);
     } catch(err) { setAdminError(err instanceof Error ? err.message : 'Could not update member.'); }
+    finally { setAdminBusy(false); }
+  }
+
+  async function changeMemberRole(memberId:number, role:'member'|'moderator'|'admin') {
+    const label = role === 'admin' ? 'administrator' : role === 'moderator' ? 'moderator' : 'regular member';
+    if (!window.confirm('Change this member to '+label+'?')) return;
+    setAdminBusy(true); setAdminError(''); setOpenMemberMenu(null);
+    try {
+      const response = await fetch('/api/admin/members/'+memberId+'/role', {method:'PATCH',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({role})});
+      const data = await response.json();
+      if (!response.ok) throw new Error(localiseApiMessage(data.error || 'Could not change member role.', language));
+      setMessage(localiseApiMessage(data.message, language));
+      const refreshed = await fetch('/api/admin/members',{credentials:'include'});
+      if (refreshed.ok) setAdminMembers((await refreshed.json()).members || []);
+    } catch(err) { setAdminError(err instanceof Error ? err.message : 'Could not change member role.'); }
     finally { setAdminBusy(false); }
   }
 
@@ -704,9 +720,20 @@ export default function App() {
                       {memberListTab==='suspended' && <small>{language==='bn'?'স্থগিতের শেষ সময়: ':'Suspension ends: '}{member.suspended_until?new Date(member.suspended_until).toLocaleString():'—'}</small>}
                       {memberListTab==='banned' && <small>{language==='bn'?'নিষেধাজ্ঞার কারণ: ':'Ban reason: '}{member.ban_reason||'—'}</small>}
                     </div>
-                    {user.role==='admin' && member.role!=='admin' && <div className="request-actions">
-                      {memberListTab==='all' && (member.account_status==='active'||member.account_status==='pending') ? <><button disabled={adminBusy} onClick={()=>manageMember(member.id,'suspend')}>{language==='bn'?'স্থগিত':'Suspend'}</button><button className="reject-button" disabled={adminBusy} onClick={()=>manageMember(member.id,'ban')}>{language==='bn'?'নিষিদ্ধ':'Ban'}</button></> : <button disabled={adminBusy} onClick={()=>manageMember(member.id,'restore')}>{language==='bn'?'পুনরায় সক্রিয়':'Restore access'}</button>}
-                    </div>}
+                    <div className="member-row-menu-wrap">
+                      <button type="button" className="member-more-button" aria-label={language==='bn'?'সদস্যের বিকল্প':'Member options'} aria-expanded={openMemberMenu===member.id} disabled={adminBusy} onClick={()=>setOpenMemberMenu(openMemberMenu===member.id?null:member.id)}><span>•••</span></button>
+                      {openMemberMenu===member.id && <div className="member-action-menu">
+                        <button type="button" onClick={()=>{setOpenMemberMenu(null);window.location.href='/u/'+encodeURIComponent(member.username);}}>{language==='bn'?'প্রোফাইল দেখুন':'View profile'}</button>
+                        {user.role==='admin' && member.role!=='admin' && <>
+                          {member.role==='member' && <><button type="button" onClick={()=>changeMemberRole(member.id,'moderator')}>{language==='bn'?'মডারেটর করুন':'Make moderator'}</button><button type="button" onClick={()=>changeMemberRole(member.id,'admin')}>{language==='bn'?'অ্যাডমিন করুন':'Make admin'}</button></>}
+                          {member.role==='moderator' && <button type="button" onClick={()=>changeMemberRole(member.id,'member')}>{language==='bn'?'মডারেটর পদ সরান':'Remove moderator role'}</button>}
+                          {member.account_status==='suspended' || member.account_status==='banned' ? <button type="button" onClick={()=>{setOpenMemberMenu(null);manageMember(member.id,'restore');}}>{language==='bn'?'অ্যাক্সেস ফিরিয়ে দিন':'Restore access'}</button> : <>
+                            <button type="button" onClick={()=>{setOpenMemberMenu(null);manageMember(member.id,'suspend');}}>{language==='bn'?'সাময়িক স্থগিত করুন':'Suspend member'}</button>
+                            <button type="button" className="danger" onClick={()=>{setOpenMemberMenu(null);manageMember(member.id,'ban');}}>{language==='bn'?'নিষিদ্ধ করুন':'Ban member'}</button>
+                          </>}
+                        </>}
+                      </div>}
+                    </div>
                   </div>) : <p className="admin-muted">{language==='bn'?'কোনো সদস্য পাওয়া যায়নি।':'No members found.'}</p>}
                 </div>
               )}
