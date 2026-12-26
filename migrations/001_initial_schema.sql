@@ -8,7 +8,7 @@ CREATE TABLE IF NOT EXISTS users (
   display_name VARCHAR(80) NOT NULL,
   avatar_url VARCHAR(2048) NULL,
   cover_url VARCHAR(2048) NULL,
-  preferred_language ENUM('bn','en') NOT NULL DEFAULT 'bn',
+  preferred_language ENUM('bn','en') NOT NULL DEFAULT 'en',
   account_status ENUM('pending','active','suspended','banned') NOT NULL DEFAULT 'pending',
   role ENUM('member','moderator','admin') NOT NULL DEFAULT 'member',
   email_verified_at DATETIME NULL,
