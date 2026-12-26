@@ -98,6 +98,11 @@ export default function App() {
   const [profilePosts, setProfilePosts] = useState<ProfilePost[]>([]);
   const [profileEditing, setProfileEditing] = useState(false);
   const [profileSaving, setProfileSaving] = useState(false);
+  const [profilePhotoPicker,setProfilePhotoPicker]=useState<'avatar'|'cover'|null>(null);
+  const [profilePhotoChoices,setProfilePhotoChoices]=useState<string[]>([]);
+  const [profilePhotoBusy,setProfilePhotoBusy]=useState(false);
+  const profilePhotoInput=useRef<HTMLInputElement|null>(null);
+
   const [profileForm, setProfileForm] = useState({ username:'', displayName:'', bio:'', location:'', website:'', avatarUrl:'', coverUrl:'' });
   const [adminTab, setAdminTab] = useState<'overview' | 'posts' | 'members' | 'directory' | 'activity'>('overview');
   const [memberListTab, setMemberListTab] = useState<'all'|'suspended'|'banned'>('all');
@@ -229,6 +234,53 @@ export default function App() {
     }).catch(err => { if (!cancelled) setError(err instanceof Error ? err.message : 'Profile could not be loaded.'); });
     return () => { cancelled = true; };
   }, [mode, profileUsername, user && user.id]);
+
+
+  async function openProfilePhotoPicker(target:'avatar'|'cover') {
+    setProfilePhotoPicker(target);setError('');setMessage('');
+    try {
+      const response=await fetch('/api/profile/me/media',{credentials:'include'});
+      const contentType=response.headers.get('content-type')||'';
+      if(!contentType.includes('application/json')) throw new Error('The photo library is unavailable. You can still upload a new photo.');
+      const data=await response.json();
+      if(!response.ok) throw new Error(data.error||'Could not load existing photos.');
+      setProfilePhotoChoices(data.photos||[]);
+    } catch(err) {
+      setProfilePhotoChoices([]);
+      setError(err instanceof Error?err.message:'Could not load existing photos.');
+    }
+  }
+  async function applyProfilePhoto(target:'avatar'|'cover',url:string) {
+    setProfilePhotoBusy(true);setError('');setMessage('');
+    const next={...profileForm,[target==='avatar'?'avatarUrl':'coverUrl']:url};
+    try {
+      const response=await fetch('/api/profile/me',{method:'PATCH',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify(next)});
+      const contentType=response.headers.get('content-type')||'';
+      if(!contentType.includes('application/json')) throw new Error(`Could not save the photo (HTTP ${response.status}). Please try again.`);
+      const data=await response.json();
+      if(!response.ok) throw new Error(data.error||'Could not save profile photo.');
+      setProfile(data.profile);
+      setProfileForm(current=>({...current,[target==='avatar'?'avatarUrl':'coverUrl']:url}));
+      setProfilePhotoPicker(null);
+      setMessage(language==='bn'?'প্রোফাইলের ছবি আপডেট করা হয়েছে।':'Profile photo updated.');
+    } catch(err){setError(err instanceof Error?err.message:'Could not save profile photo.');}
+    finally{setProfilePhotoBusy(false);}
+  }
+  async function uploadProfilePhoto(file:File) {
+    if(!profilePhotoPicker)return;
+    if(!['image/jpeg','image/png','image/webp'].includes(file.type)){setError('Please choose a JPG, PNG or WebP image.');return;}
+    if(file.size>8*1024*1024){setError('Image must be 8 MB or smaller.');return;}
+    setProfilePhotoBusy(true);setError('');
+    try {
+      const form=new FormData();form.append('photo',file);
+      const response=await fetch('/api/profile/me/upload',{method:'POST',credentials:'include',body:form});
+      const contentType=response.headers.get('content-type')||'';
+      if(!contentType.includes('application/json'))throw new Error(`Upload endpoint returned an unexpected response (HTTP ${response.status}).`);
+      const data=await response.json();if(!response.ok)throw new Error(data.error||'Upload failed.');
+      await applyProfilePhoto(profilePhotoPicker,data.url);
+    } catch(err){setError(err instanceof Error?err.message:'Upload failed.');}
+    finally{setProfilePhotoBusy(false);if(profilePhotoInput.current)profilePhotoInput.current.value='';}
+  }
 
   async function saveProfile(event: FormEvent) {
     event.preventDefault();
@@ -710,11 +762,13 @@ export default function App() {
             <div className="member-profile">
               <div className="profile-cover">
                 {profile.cover_url ? <img className="profile-cover-image" src={profile.cover_url} alt="" /> : <span>CHAKSBOOK</span>}
-                <div className="profile-avatar">{profile.avatar_url ? <img src={profile.avatar_url} alt="" /> : profile.display_name.slice(0,1)}</div>
+                {user && user.id===profile.id && <button type="button" className="profile-photo-edit profile-cover-edit" onClick={()=>openProfilePhotoPicker('cover')} aria-label="Change cover photo"><Camera size={17}/><span>Change cover photo</span></button>}
+                <div className="profile-avatar">{profile.avatar_url ? <img src={profile.avatar_url} alt="" /> : profile.display_name.slice(0,1)}{user && user.id===profile.id && <button type="button" className="profile-photo-edit profile-avatar-edit" onClick={()=>openProfilePhotoPicker('avatar')} aria-label="Change profile photo"><Camera size={16}/></button>}</div>
               </div>
               <div className="profile-heading"><div><h1>{profile.display_name}</h1><p>@{profile.username}</p>{profile.bio && <div className="profile-bio">{profile.bio}</div>}<div className="profile-details">{profile.location && <span>📍 {profile.location}</span>}{profile.website && <a href={profile.website} target="_blank" rel="noreferrer">{profile.website}</a>}</div></div>
                 {user && user.id === profile.id && <button className="join-button" onClick={() => setProfileEditing(v => !v)}>{profileEditing ? 'Cancel editing' : 'Edit profile'}</button>}
               </div>
+              {profilePhotoPicker && user && user.id===profile.id && <div className="group-photo-modal-backdrop" role="dialog" aria-modal="true" aria-label="Choose profile photo"><section className="group-photo-modal profile-photo-modal"><header><h3>{profilePhotoPicker==='cover'?'Change cover photo':'Change profile photo'}</h3><button type="button" onClick={()=>setProfilePhotoPicker(null)} aria-label="Close"><X size={20}/></button></header><p>Choose a photo already shared in the group, or upload a new one.</p><button type="button" className="join-button" disabled={profilePhotoBusy} onClick={()=>profilePhotoInput.current?.click()}><Camera size={16}/> Upload a photo</button><input ref={profilePhotoInput} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={event=>{const file=event.target.files?.[0];if(file)uploadProfilePhoto(file);}}/>{profilePhotoChoices.length>0 && <><h4>Photos already shared in the group</h4><div className="group-photo-choices">{profilePhotoChoices.map((url,index)=><button type="button" key={url+'-'+index} disabled={profilePhotoBusy} onClick={()=>applyProfilePhoto(profilePhotoPicker,url)}><img src={url} alt="Existing group photo"/></button>)}</div></>}{profilePhotoBusy && <p className="admin-muted">Saving photo…</p>}{error && <p className="error-message">{error}</p>}</section></div>}
               {profileEditing && user && user.id === profile.id && <form className="profile-edit-form" onSubmit={saveProfile}>
                 <h3>Edit profile</h3>
                 <label>Username<input value={profileForm.username} onChange={e=>setProfileForm(v=>({...v,username:e.target.value}))} minLength={3} maxLength={30} pattern="[A-Za-z0-9._]+" required/><small>Unique link: chaksbook.nisorgo.com/u/{profileForm.username || 'username'}</small></label>
