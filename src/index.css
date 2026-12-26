@@ -634,3 +634,91 @@ body { background:#f0f2f5; color:#1c1e21; }
   .request-actions { display:flex; width:100%; gap:8px; }
   .request-actions button { min-height:42px; }
 }
+
+
+/* Compact member directory rows and contextual action menu */
+.member-directory-row {
+  justify-content:flex-start;
+  align-items:center;
+  gap:18px;
+  max-width:100%;
+}
+.member-directory-row .request-person {
+  flex:1 1 auto;
+  min-width:0;
+}
+.member-row-menu-wrap {
+  position:relative;
+  flex:0 0 auto;
+  margin-left:auto;
+}
+.member-more-button {
+  display:grid;
+  place-items:center;
+  width:42px;
+  height:42px;
+  border:1px solid #e1e7e2;
+  border-radius:50%;
+  background:#fff;
+  color:#46564b;
+  font-size:19px;
+  font-weight:800;
+  letter-spacing:1px;
+  cursor:pointer;
+}
+.member-more-button:hover,.member-more-button[aria-expanded="true"] {
+  background:#eef6f0;
+  border-color:#b8d8c1;
+  color:#176d40;
+}
+.member-action-menu {
+  position:absolute;
+  z-index:30;
+  top:calc(100% + 7px);
+  right:0;
+  display:flex;
+  flex-direction:column;
+  width:220px;
+  max-width:calc(100vw - 32px);
+  padding:6px;
+  border:1px solid #e1e7e2;
+  border-radius:11px;
+  background:#fff;
+  box-shadow:0 10px 30px #14251a20;
+}
+.member-action-menu button {
+  width:100%;
+  min-height:40px;
+  padding:9px 11px;
+  border:0;
+  border-radius:7px;
+  background:transparent;
+  color:#26372c;
+  text-align:left;
+  font:500 13px 'Hind Siliguri',sans-serif;
+  cursor:pointer;
+}
+.member-action-menu button:hover { background:#f1f6f2; }
+.member-action-menu button.danger { color:#a33f3f; }
+.member-action-menu button.danger:hover { background:#fff1f1; }
+@media(max-width:700px) {
+  .member-directory-row {
+    display:flex;
+    flex-direction:row;
+    align-items:flex-start;
+    gap:10px;
+    padding:14px 0;
+  }
+  .member-directory-row .request-person {
+    flex:1 1 auto;
+    width:auto;
+    min-width:0;
+    overflow-wrap:anywhere;
+  }
+  .member-directory-row .request-person strong { font-size:14px; line-height:1.4; }
+  .member-directory-row .request-person span { font-size:12px; line-height:1.45; }
+  .member-directory-row .request-person small { font-size:11px; line-height:1.45; }
+  .member-row-menu-wrap { margin-left:0; }
+  .member-more-button { width:38px; height:38px; }
+  .member-action-menu { right:0; width:205px; }
+}
