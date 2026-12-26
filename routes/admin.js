@@ -155,6 +155,87 @@ router.post('/membership-requests/:id/decision', async (req, res) => {
   }
 });
 
+
+router.get('/members', async (_req, res) => {
+  const [rows] = await getDatabasePool().query(
+    `SELECT u.id, u.display_name, u.email, u.username, u.avatar_url, u.role,
+            u.account_status, u.email_verified_at, u.created_at, u.last_login_at,
+            mb.reason AS ban_reason, mb.created_at AS banned_at
+     FROM users u
+     LEFT JOIN member_bans mb ON mb.user_id = u.id
+     WHERE u.deleted_at IS NULL
+     ORDER BY FIELD(u.account_status, 'pending', 'active', 'suspended', 'banned'),
+              u.created_at DESC
+     LIMIT 500`
+  );
+  return res.json({ members: rows });
+});
+
+router.patch('/members/:id/status', async (req, res) => {
+  if (req.staff.role !== 'admin') {
+    return res.status(403).json({ error: 'শুধু অ্যাডমিন সদস্যের অ্যাকাউন্ট পরিচালনা করতে পারবেন।' });
+  }
+  const userId = Number(req.params.id);
+  const action = req.body?.action;
+  const reason = String(req.body?.reason || '').trim().slice(0, 1000);
+  if (!Number.isSafeInteger(userId) || userId < 1 || !['suspend', 'ban', 'restore'].includes(action)) {
+    return res.status(400).json({ error: 'অনুরোধটি সঠিক নয়।' });
+  }
+  if ((action === 'suspend' || action === 'ban') && !reason) {
+    return res.status(400).json({ error: 'কারণ উল্লেখ করুন।' });
+  }
+  if (userId === Number(req.staff.id)) {
+    return res.status(400).json({ error: 'নিজের অ্যাকাউন্ট এভাবে পরিবর্তন করা যাবে না।' });
+  }
+
+  const connection = await getDatabasePool().getConnection();
+  try {
+    await connection.beginTransaction();
+    const [rows] = await connection.execute(
+      "SELECT id, display_name, role, account_status FROM users WHERE id = ? AND deleted_at IS NULL LIMIT 1 FOR UPDATE",
+      [userId]
+    );
+    if (!rows.length) {
+      await connection.rollback();
+      return res.status(404).json({ error: 'সদস্যকে পাওয়া যায়নি।' });
+    }
+    const target = rows[0];
+    if (target.role === 'admin') {
+      await connection.rollback();
+      return res.status(403).json({ error: 'অন্য অ্যাডমিনের অ্যাকাউন্ট এইভাবে পরিবর্তন করা যাবে না।' });
+    }
+
+    const nextStatus = action === 'suspend' ? 'suspended' : action === 'ban' ? 'banned' : 'active';
+    await connection.execute('UPDATE users SET account_status = ? WHERE id = ?', [nextStatus, userId]);
+
+    if (action === 'ban') {
+      await connection.execute(
+        `INSERT INTO member_bans (user_id, banned_by, reason)
+         VALUES (?, ?, ?)
+         ON DUPLICATE KEY UPDATE banned_by = VALUES(banned_by), reason = VALUES(reason), created_at = UTC_TIMESTAMP()`,
+        [userId, req.staff.id, reason]
+      );
+    } else if (action === 'restore') {
+      await connection.execute('DELETE FROM member_bans WHERE user_id = ?', [userId]);
+    }
+
+    if (action !== 'restore') {
+      await connection.execute('DELETE FROM user_sessions WHERE user_id = ?', [userId]);
+    }
+    await connection.execute(
+      'INSERT INTO moderation_actions (actor_id, action_type, target_type, target_id, details) VALUES (?, ?, \'user\', ?, ?)',
+      [req.staff.id, action === 'suspend' ? 'member_suspended' : action === 'ban' ? 'member_banned' : 'member_restored', userId, JSON.stringify({ reason: reason || null, previousStatus: target.account_status, nextStatus })]
+    );
+    await connection.commit();
+    return res.json({ message: action === 'suspend' ? 'সদস্যের অ্যাকাউন্ট স্থগিত করা হয়েছে।' : action === 'ban' ? 'সদস্যকে নিষিদ্ধ করা হয়েছে।' : 'সদস্যের অ্যাকাউন্ট পুনরায় সক্রিয় করা হয়েছে।', userId, accountStatus: nextStatus });
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
+});
+
 router.get('/activity', async (_req, res) => {
   const [rows] = await getDatabasePool().query(
     `SELECT ma.id, ma.action_type, ma.target_type, ma.target_id, ma.details, ma.created_at,
