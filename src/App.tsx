@@ -273,12 +273,16 @@ export default function App() {
           if (!memberResponse.ok) throw new Error(memberData.error || 'Member directory could not be loaded.');
           setAdminMembers(memberData.members || []);
         }
-        if (adminTab === 'directory' && memberListTab !== 'all') {
-          const endpoint = memberListTab === 'suspended' ? '/api/admin/members/suspended' : '/api/admin/members/banned';
-          const response = await fetch(endpoint, { credentials: 'include' });
-          const data = await response.json();
-          if (!response.ok) throw new Error(data.error || 'Could not load member list.');
-          if (memberListTab === 'suspended') setSuspendedMembers(data.members || []); else setBannedMembers(data.members || []);
+        if (adminTab === 'directory') {
+          const [suspendedResponse, bannedResponse] = await Promise.all([
+            fetch('/api/admin/members/suspended', { credentials: 'include' }),
+            fetch('/api/admin/members/banned', { credentials: 'include' })
+          ]);
+          const [suspendedData, bannedData] = await Promise.all([suspendedResponse.json(), bannedResponse.json()]);
+          if (!suspendedResponse.ok) throw new Error(suspendedData.error || 'Could not load suspended members.');
+          if (!bannedResponse.ok) throw new Error(bannedData.error || 'Could not load banned members.');
+          setSuspendedMembers(suspendedData.members || []);
+          setBannedMembers(bannedData.members || []);
         }
         if (adminTab === 'activity') {
           const activityResponse = await fetch('/api/admin/activity', { credentials: 'include' });
@@ -293,7 +297,7 @@ export default function App() {
       }
     };
     load();
-  }, [mode, adminTab]);
+  }, [mode, adminTab, memberListTab]);
 
   async function decidePost(postId: number, decision: 'approve' | 'reject') {
     const feedback = decision === 'reject' ? window.prompt('পোস্ট প্রত্যাখ্যানের কারণ লিখুন:') : '';
