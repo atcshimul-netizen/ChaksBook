@@ -3,11 +3,12 @@ import multer from 'multer';
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { getDatabasePool } from '../db.js';
 
 const router = Router();
 const hash = value => createHash('sha256').update(value).digest('hex');
-const uploadDir = path.join(process.cwd(), 'uploads', 'group');
+const uploadDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'uploads', 'group');
 const allowed = new Set(['image/jpeg','image/png','image/webp']);
 const upload = multer({
   storage: multer.diskStorage({
