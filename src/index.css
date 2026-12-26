@@ -722,3 +722,62 @@ body { background:#f0f2f5; color:#1c1e21; }
   .member-more-button { width:38px; height:38px; }
   .member-action-menu { right:0; width:205px; }
 }
+
+
+/* Final member action menu positioning and visual refinement */
+.admin-panel { overflow:visible; }
+.member-directory-row { position:relative; overflow:visible; gap:12px; padding:16px 4px; }
+.member-directory-row .request-person { padding-right:8px; }
+.member-row-menu-wrap { margin-left:0; }
+.member-more-button {
+  width:38px;
+  height:38px;
+  border-radius:10px;
+  border:1px solid #e5eae6;
+  background:#f8faf8;
+  color:#52665a;
+  font-family:Arial,sans-serif;
+  font-size:25px;
+  font-weight:600;
+  line-height:1;
+  letter-spacing:0;
+  box-shadow:0 1px 2px #14251a0a;
+}
+.member-more-button:hover,.member-more-button[aria-expanded="true"] {
+  background:#edf5ef;
+  border-color:#c6ddcb;
+  color:#176d40;
+}
+.member-action-menu {
+  top:auto;
+  bottom:calc(100% + 8px);
+  right:0;
+  max-height:min(360px, calc(100dvh - 32px));
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  -webkit-overflow-scrolling:touch;
+  scrollbar-width:thin;
+  box-shadow:0 14px 36px #14251a24,0 2px 7px #14251a0d;
+}
+.member-action-menu button {
+  min-height:42px;
+  padding:10px 12px;
+  border-radius:8px;
+  font-size:13px;
+}
+.member-action-menu button + button { margin-top:2px; }
+@media(max-width:700px) {
+  .member-directory-row {
+    align-items:flex-start;
+    gap:8px;
+    padding:14px 2px;
+  }
+  .member-directory-row .request-person { padding-right:0; }
+  .member-row-menu-wrap { flex:0 0 38px; margin-left:0; }
+  .member-more-button { width:36px; height:38px; }
+  .member-action-menu {
+    right:0;
+    width:min(230px, calc(100vw - 36px));
+    max-height:min(320px, calc(100dvh - 24px));
+  }
+}
