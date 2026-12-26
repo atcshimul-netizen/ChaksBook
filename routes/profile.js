@@ -2,7 +2,6 @@ import { Router } from 'express';
 import { createHash, randomUUID } from 'node:crypto';
 import multer from 'multer';
 import { mkdir } from 'node:fs/promises';
-import path from 'node:path';
 import { profileUploadsDir as profileUploadDir } from '../storage.js';
 import { getDatabasePool } from '../db.js';
 
