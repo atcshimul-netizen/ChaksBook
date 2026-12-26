@@ -774,8 +774,7 @@ export default function App() {
                 <label>Username<input value={profileForm.username} onChange={e=>setProfileForm(v=>({...v,username:e.target.value}))} minLength={3} maxLength={30} pattern="[A-Za-z0-9._]+" required/><small>Unique link: chaksbook.nisorgo.com/u/{profileForm.username || 'username'}</small></label>
                 <label>Name<input value={profileForm.displayName} onChange={e=>setProfileForm(v=>({...v,displayName:e.target.value}))} minLength={2} maxLength={80} required/></label>
                 <label>Bio<textarea value={profileForm.bio} onChange={e=>setProfileForm(v=>({...v,bio:e.target.value}))} maxLength={500}/></label>
-                <label>Profile photo URL<input type="url" value={profileForm.avatarUrl} onChange={e=>setProfileForm(v=>({...v,avatarUrl:e.target.value}))} placeholder="https://…"/></label>
-                <label>Cover photo URL<input type="url" value={profileForm.coverUrl} onChange={e=>setProfileForm(v=>({...v,coverUrl:e.target.value}))} placeholder="https://…"/></label>
+                <p className="profile-photo-hint">Use the camera buttons on your profile cover and profile picture to upload or choose photos.</p>
                 <label>Location<input value={profileForm.location} onChange={e=>setProfileForm(v=>({...v,location:e.target.value}))} maxLength={120}/></label>
                 <label>Website<input type="url" value={profileForm.website} onChange={e=>setProfileForm(v=>({...v,website:e.target.value}))} placeholder="https://…"/></label>
                 <div className="profile-form-actions"><button type="button" className="login-link" onClick={()=>setProfileEditing(false)}>Cancel</button><button className="join-button" type="submit" disabled={profileSaving}>{profileSaving ? 'Saving…' : 'Save changes'}</button></div>
