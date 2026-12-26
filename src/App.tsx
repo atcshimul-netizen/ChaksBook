@@ -240,6 +240,11 @@ export default function App() {
   }
 
   useEffect(() => {
+    if (mode !== 'home' || groupTab !== 'members') return;
+    fetch('/api/members').then(response => response.json()).then(data => setGroupMembers(data.members || [])).catch(() => setGroupMembers([]));
+  }, [mode, groupTab]);
+
+  useEffect(() => {
     if (mode !== 'dashboard') return;
     setAdminBusy(true);
     setAdminError('');
