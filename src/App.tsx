@@ -721,7 +721,7 @@ export default function App() {
                       {memberListTab==='banned' && <small>{language==='bn'?'নিষেধাজ্ঞার কারণ: ':'Ban reason: '}{member.ban_reason||'—'}</small>}
                     </div>
                     <div className="member-row-menu-wrap">
-                      <button type="button" className="member-more-button" aria-label={language==='bn'?'সদস্যের বিকল্প':'Member options'} aria-expanded={openMemberMenu===member.id} disabled={adminBusy} onClick={()=>setOpenMemberMenu(openMemberMenu===member.id?null:member.id)}><span>•••</span></button>
+                      <button type="button" className="member-more-button" aria-label={language==='bn'?'সদস্যের বিকল্প':'Member options'} aria-expanded={openMemberMenu===member.id} disabled={adminBusy} onClick={()=>setOpenMemberMenu(openMemberMenu===member.id?null:member.id)}><span aria-hidden="true">⋮</span></button>
                       {openMemberMenu===member.id && <div className="member-action-menu">
                         <button type="button" onClick={()=>{setOpenMemberMenu(null);window.location.href='/u/'+encodeURIComponent(member.username);}}>{language==='bn'?'প্রোফাইল দেখুন':'View profile'}</button>
                         {user.role==='admin' && member.role!=='admin' && <>
