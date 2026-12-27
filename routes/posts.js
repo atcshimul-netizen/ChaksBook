@@ -24,7 +24,27 @@ async function notifyPostMentions(pool,postId,actorId){
   );
 }
 
-const upload = multer({ storage: multer.memoryStorage(), limits: { files: 10, fileSize: 8 * 1024 * 1024 }, fileFilter: (_req,file,callback) => callback(null, ['image/jpeg','image/png','image/webp'].includes(file.mimetype)) });
+function isValidImageFile(file) {
+  const buffer = file.buffer;
+  if (!buffer || buffer.length < 12) return false;
+
+  if (file.mimetype === 'image/jpeg') {
+    return buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+  }
+  if (file.mimetype === 'image/png') {
+    return buffer.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+  }
+  if (file.mimetype === 'image/webp') {
+    return buffer.toString('ascii', 0, 4) === 'RIFF'
+      && buffer.toString('ascii', 8, 12) === 'WEBP';
+  }
+  return false;
+}
+
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { files: 10, fileSize: 8 * 1024 * 1024 }
+});
 
 router.post('/', (req,res,next)=>upload.array('photos',10)(req,res,error=>{if(error)return res.status(400).json({error:'ছবি আপলোড করা যায়নি। JPEG, PNG বা WebP ছবি দিন (প্রতি ছবি সর্বোচ্চ ৮ MB, সর্বোচ্চ ১০টি)।'});next();}), async (req, res) => {
   try {
@@ -46,8 +66,8 @@ router.post('/', (req,res,next)=>upload.array('photos',10)(req,res,error=>{if(er
     if ((!body && !files.length) || body.length > 10000) {
       return res.status(400).json({ error: 'পোস্টে লেখা অথবা অন্তত একটি ছবি যোগ করুন। লেখার সীমা ১০,০০০ অক্ষর।' });
     }
-    if (files.some(file => !['image/jpeg','image/png','image/webp'].includes(file.mimetype))) {
-      return res.status(400).json({ error: 'শুধু JPEG, PNG অথবা WebP ছবি আপলোড করা যাবে।' });
+    if (files.some(file => !isValidImageFile(file))) {
+      return res.status(400).json({ error: 'ছবির ফাইলটি সঠিক নয়। JPEG, PNG অথবা WebP ছবি আপলোড করুন।' });
     }
     const isStaff = ['admin', 'moderator'].includes(members[0].role);
     const status = isStaff ? 'published' : 'pending';
