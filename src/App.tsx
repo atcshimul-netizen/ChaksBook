@@ -129,6 +129,9 @@ export default function App() {
   const [pendingPostQuery,setPendingPostQuery]=useState('');
   const [pendingPostSort,setPendingPostSort]=useState<'oldest'|'newest'>('oldest');
   const [activityRows, setActivityRows] = useState<ActivityEntry[]>([]);
+  const [activityQuery,setActivityQuery]=useState('');
+  const [activityTargetFilter,setActivityTargetFilter]=useState<'all'|'post'|'user'|'comment'|'group_rule'>('all');
+  const [activitySort,setActivitySort]=useState<'newest'|'oldest'>('newest');
   const [reportRows,setReportRows]=useState<ReportEntry[]>([]);
   const [rejectingPostId,setRejectingPostId]=useState<number|null>(null);
   const [groupRules,setGroupRules]=useState<GroupRule[]>([]);
@@ -1226,7 +1229,28 @@ const verificationToken = new URLSearchParams(window.location.search).get('token
               )}
               {adminTab === 'reports' && <div className="admin-panel"><h3>{language==='bn'?'অমীমাংসিত রিপোর্ট':'Unresolved Reports'}</h3>{reportRows.length?reportRows.map(report=><div className="pending-post-row" key={report.id}><strong>{report.target_type==='post'?'Post':'Comment'} · {report.target_author||'Unknown author'}</strong><p>{report.target_body||'Content unavailable'}</p><small>Reported by {report.reporter_name} · {report.reason.replaceAll('_',' ')} · {new Date(report.created_at).toLocaleString()}</small>{report.details&&<p>{report.details}</p>}<div className="request-actions"><button disabled={adminBusy} onClick={()=>decideReport(report.id,'keep')}>Keep content</button><button className="reject-button" disabled={adminBusy} onClick={()=>decideReport(report.id,'remove')}>Remove content</button></div></div>):<p className="admin-muted">No unresolved reports.</p>}</div>}
               {adminTab === 'activity' && (
-                <div className="admin-panel"><h3>{language === 'bn' ? 'অ্যাক্টিভিটি লগ' : 'Activity Log'}</h3>{activityRows.length ? activityRows.map(item => <div className="activity-row" key={item.id}><strong>{item.actor_name || 'System'}</strong><span>{item.action_type.replaceAll('_',' ')}</span><small>{new Date(item.created_at).toLocaleString()}</small></div>) : <p className="admin-muted">{language === 'bn' ? 'এখনো কোনো কার্যক্রম নেই।' : 'No activity yet.'}</p>}</div>
+                <div className="admin-panel">
+                  <div className="pending-post-heading"><div><h3>{language==='bn'?'অ্যাক্টিভিটি লগ':'Activity Log'}</h3><small>{activityRows.length} {language==='bn'?'টি সাম্প্রতিক কার্যক্রম':'recent entries (up to 100)'}</small></div><button type="button" className="pending-refresh-button" disabled={adminBusy} onClick={async()=>{setAdminBusy(true);setAdminError('');try{const response=await fetch('/api/admin/activity',{credentials:'include'});const data=await response.json();if(!response.ok)throw new Error(data.error||'Could not refresh activity.');setActivityRows(data.activity||[]);}catch(err){setAdminError(err instanceof Error?err.message:'Could not refresh activity.');}finally{setAdminBusy(false);}}}>{language==='bn'?'রিফ্রেশ':'Refresh'}</button></div>
+                  <div className="activity-log-tools">
+                    <input type="search" value={activityQuery} onChange={event=>setActivityQuery(event.target.value)} placeholder={language==='bn'?'অ্যাডমিন, কার্যক্রম বা টার্গেট খুঁজুন…':'Search admin, action or target…'} aria-label={language==='bn'?'অ্যাক্টিভিটি খুঁজুন':'Search activity'}/>
+                    <select value={activityTargetFilter} onChange={event=>setActivityTargetFilter(event.target.value as 'all'|'post'|'user'|'comment'|'group_rule')} aria-label={language==='bn'?'টার্গেটের ধরন':'Filter target type'}>
+                      <option value="all">{language==='bn'?'সব ধরনের কার্যক্রম':'All target types'}</option><option value="post">{language==='bn'?'পোস্ট':'Posts'}</option><option value="comment">{language==='bn'?'মন্তব্য':'Comments'}</option><option value="user">{language==='bn'?'সদস্য':'Members'}</option><option value="group_rule">{language==='bn'?'গ্রুপের নিয়ম':'Group rules'}</option>
+                    </select>
+                    <select value={activitySort} onChange={event=>setActivitySort(event.target.value as 'newest'|'oldest')} aria-label={language==='bn'?'সময় অনুযায়ী সাজান':'Sort by date'}>
+                      <option value="newest">{language==='bn'?'নতুন আগে':'Newest first'}</option><option value="oldest">{language==='bn'?'পুরোনো আগে':'Oldest first'}</option>
+                    </select>
+                  </div>
+                  {(() => {
+                    const query=activityQuery.trim().toLocaleLowerCase();
+                    const visible=[...activityRows].filter(item=>{
+                      const searchable=[item.actor_name||'',item.action_type,item.target_type,String(item.target_id),item.details||''].join(' ').toLocaleLowerCase();
+                      return (!query||searchable.includes(query))&&(activityTargetFilter==='all'||item.target_type===activityTargetFilter);
+                    }).sort((a,b)=>activitySort==='newest'?new Date(b.created_at).getTime()-new Date(a.created_at).getTime():new Date(a.created_at).getTime()-new Date(b.created_at).getTime());
+                    return <><p className="activity-result-count">{language==='bn'?'দেখানো হচ্ছে ':'Showing '}{visible.length}{language==='bn'?' / ':' of '}{activityRows.length}</p>
+                      {visible.length?visible.map(item=><div className="activity-row" key={item.id}><strong>{item.actor_name||'System'}</strong><span>{item.action_type.replaceAll('_',' ')} · {item.target_type} #{item.target_id}</span><small>{new Date(item.created_at).toLocaleString(language==='bn'?'bn-BD':'en-GB')}</small></div>):<p className="admin-muted">{language==='bn'?'এই ফিল্টারে কোনো কার্যক্রম পাওয়া যায়নি।':'No activity matches these filters.'}</p>}
+                    </>;
+                  })()}
+                </div>
               )}
               {adminTab === 'groupRules' && user.role==='admin' && (
                 <div className="admin-panel group-rules-panel">
