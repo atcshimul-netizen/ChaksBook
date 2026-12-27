@@ -129,6 +129,8 @@ export default function App() {
   const [feedBusy, setFeedBusy] = useState(false);
   const [composerOpen, setComposerOpen] = useState(false);
   const [postDraft, setPostDraft] = useState('');
+  const [postPhotos, setPostPhotos] = useState<File[]>([]);
+  const postPhotoInput = useRef<HTMLInputElement|null>(null);
   const [commentPost, setCommentPost] = useState<FeedPost | null>(null);
   const [comments, setComments] = useState<CommentItem[]>([]);
   const [commentDraft, setCommentDraft] = useState('');
@@ -624,21 +626,50 @@ const verificationToken = new URLSearchParams(window.location.search).get('token
     event.preventDefault(); if(!commentPost||!commentDraft.trim()) return; setCommentBusy(true);
     try { const response=await fetch('/api/posts/'+commentPost.id+'/comments',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({body:commentDraft,parentId:replyTo?.id??null})}); const data=await response.json(); if(!response.ok) throw new Error(data.error||'Comment could not be sent.'); setComments(rows=>[...rows,data.comment]); setCommentDraft(''); setReplyTo(null); setFeedPosts(rows=>rows.map(p=>p.id===commentPost.id?{...p,commentCount:p.commentCount+1}:p)); } catch(err) { setError(err instanceof Error?err.message:'Comment could not be sent.'); } finally { setCommentBusy(false); }
   }
+  function compressPostPhoto(file:File):Promise<File> {
+    return new Promise((resolve,reject)=>{
+      const image=new Image();
+      const objectUrl=URL.createObjectURL(file);
+      image.onload=()=>{
+        URL.revokeObjectURL(objectUrl);
+        const maxDimension=1920;
+        const scale=Math.min(1,maxDimension/Math.max(image.naturalWidth,image.naturalHeight));
+        const canvas=document.createElement('canvas');
+        canvas.width=Math.max(1,Math.round(image.naturalWidth*scale));
+        canvas.height=Math.max(1,Math.round(image.naturalHeight*scale));
+        const context=canvas.getContext('2d');
+        if(!context){reject(new Error('Could not process this image.'));return;}
+        context.drawImage(image,0,0,canvas.width,canvas.height);
+        canvas.toBlob(blob=>{
+          if(!blob){reject(new Error('Could not compress this image.'));return;}
+          const base=(file.name.replace(/\\.[^.]+$/,'')||'photo').slice(0,80);
+          resolve(new File([blob],base+'.webp',{type:'image/webp',lastModified:Date.now()}));
+        },'image/webp',0.82);
+      };
+      image.onerror=()=>{URL.revokeObjectURL(objectUrl);reject(new Error('One of the selected images could not be opened.'));};
+      image.src=objectUrl;
+    });
+  }
   async function submitPost(event: FormEvent) {
     event.preventDefault();
+    if(!postDraft.trim() && postPhotos.length===0)return;
     setBusy(true); setError(''); setMessage('');
     try {
-      const response = await fetch('/api/posts', {
-        method: 'POST', credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ body: postDraft })
-      });
-      const data = await response.json();
-      if (!response.ok) throw new Error(localiseApiMessage(data.error || 'পোস্ট জমা দেওয়া যায়নি।', language));
-      setPostDraft(''); setComposerOpen(false); setMessage(localiseApiMessage(data.message, language));
-    } catch (err) {
-      setError(localiseApiMessage(err instanceof Error ? err.message : 'একটি সমস্যা হয়েছে।', language));
-    } finally { setBusy(false); }
+      const compressed=await Promise.all(postPhotos.map(compressPostPhoto));
+      const formData=new FormData();
+      formData.append('body',postDraft);
+      compressed.forEach(file=>formData.append('photos',file,file.name));
+      const response=await fetch('/api/posts',{method:'POST',credentials:'include',body:formData});
+      const data=await response.json();
+      if(!response.ok) throw new Error(localiseApiMessage(data.error||'পোস্ট জমা দেওয়া যায়নি।',language));
+      setPostDraft('');setPostPhotos([]);setComposerOpen(false);
+      if(postPhotoInput.current)postPhotoInput.current.value='';
+      setMessage(localiseApiMessage(data.message,language));
+      const feedResponse=await fetch('/api/feed?sort='+feedSort);
+      if(feedResponse.ok){const feedData=await feedResponse.json();setFeedPosts(feedData.posts||[]);setMemberCount(feedData.memberCount||0);}
+    } catch(err) {
+      setError(localiseApiMessage(err instanceof Error?err.message:'একটি সমস্যা হয়েছে।',language));
+    } finally {setBusy(false);}
   }
 
   async function submitEmailAction(event: FormEvent, action: 'resend-verification' | 'request-password-reset') {
@@ -796,7 +827,7 @@ const verificationToken = new URLSearchParams(window.location.search).get('token
                 </aside>
                 <section className="group-feed">
                   
-                  <div className="composer-card">{user?.accountStatus === 'active' ? <><button className="create-post" onClick={() => setComposerOpen(true)}><div className="mini-avatar">{user.displayName.slice(0,1)}</div><span>{language === 'bn' ? 'আপনার মনে কী আছে?' : 'What’s on your mind?'}</span></button>{composerOpen && <form className="post-composer" onSubmit={submitPost}><textarea value={postDraft} onChange={event => setPostDraft(event.target.value)} maxLength={10000} placeholder={language === 'bn' ? 'আপনার পোস্ট লিখুন…' : 'Write your post…'} required/><div className="composer-footer"><small>{postDraft.length.toLocaleString()} / 10,000</small><button type="button" className="login-link" onClick={() => {setComposerOpen(false);setPostDraft('');}}>{language === 'bn' ? 'বাতিল' : 'Cancel'}</button><button type="submit" className="join-button" disabled={busy || !postDraft.trim()}>{busy ? '…' : (language === 'bn' ? 'পোস্ট জমা দিন' : 'Submit post')}</button></div><small className="composer-hint">{user.role === 'admin' || user.role === 'moderator' ? (language === 'bn' ? 'আপনার পোস্ট সরাসরি প্রকাশিত হবে।' : 'Your posts will be published immediately.') : (language === 'bn' ? 'প্রতিটি পোস্ট প্রকাশের আগে মডারেটর অনুমোদন করবেন।' : 'Every post is reviewed before publication.')}</small></form>}</> : <div className="visitor-note"><span>{language === 'bn' ? 'কমিউনিটিতে পোস্ট করতে যোগ দিন।' : 'Join the community to create posts.'}</span><button onClick={() => setMode('register')}>{language === 'bn' ? 'যোগ দিন' : 'Join'}</button></div>}</div><div className="feed-toolbar"><h2>{language === 'bn' ? 'পোস্ট' : 'Posts'}</h2><div className="sort-switch"><button className={feedSort === 'relevant' ? 'active' : ''} onClick={() => setFeedSort('relevant')}>{language === 'bn' ? 'প্রাসঙ্গিক' : 'Most Relevant'}</button><button className={feedSort === 'newest' ? 'active' : ''} onClick={() => setFeedSort('newest')}>{language === 'bn' ? 'সাম্প্রতিক' : 'Newest'}</button></div></div>
+                  <div className="composer-card">{user?.accountStatus === 'active' ? <><button className="create-post" onClick={() => setComposerOpen(true)}><div className="mini-avatar">{user.displayName.slice(0,1)}</div><span>{language === 'bn' ? 'আপনার মনে কী আছে?' : 'What’s on your mind?'}</span></button>{composerOpen && <form className="post-composer" onSubmit={submitPost}><textarea value={postDraft} onChange={event => setPostDraft(event.target.value)} maxLength={10000} placeholder={language === 'bn' ? 'আপনার পোস্ট লিখুন…' : 'Write your post…'}/><div className="post-photo-tools"><button type="button" className="post-photo-add" disabled={busy} onClick={()=>postPhotoInput.current?.click()}><Camera size={17}/> {language==='bn'?'ছবি যোগ করুন':'Add photos'}</button><input ref={postPhotoInput} type="file" accept="image/jpeg,image/png,image/webp" multiple hidden onChange={event=>{const selected=Array.from(event.target.files||[]);if(selected.length+postPhotos.length>10){setError(language==='bn'?'একটি পোস্টে সর্বোচ্চ ১০টি ছবি যোগ করা যাবে।':'You can add up to 10 photos per post.');event.target.value='';return;}setPostPhotos(current=>[...current,...selected]);event.target.value='';}}/></div>{postPhotos.length>0 && <div className="post-photo-preview">{postPhotos.map((file,index)=><div className="post-photo-preview-item" key={file.name+'-'+file.lastModified+'-'+index}><img src={URL.createObjectURL(file)} alt={file.name}/><button type="button" aria-label="Remove photo" onClick={()=>setPostPhotos(current=>current.filter((_,i)=>i!==index))}>×</button><small>{file.name}</small></div>)}</div>}<div className="composer-footer"><small>{postDraft.length.toLocaleString()} / 10,000 · {postPhotos.length}/10 {language==='bn'?'ছবি':'photos'}</small><button type="button" className="login-link" onClick={() => {setComposerOpen(false);setPostDraft('');setPostPhotos([]);if(postPhotoInput.current)postPhotoInput.current.value='';}}>{language === 'bn' ? 'বাতিল' : 'Cancel'}</button><button type="submit" className="join-button" disabled={busy || (!postDraft.trim()&&!postPhotos.length)}>{busy ? (language==='bn'?'ছবি প্রস্তুত হচ্ছে…':'Preparing photos…') : (language === 'bn' ? 'পোস্ট জমা দিন' : 'Submit post')}</button></div><small className="composer-hint">{user.role === 'admin' || user.role === 'moderator' ? (language === 'bn' ? 'আপনার পোস্ট সরাসরি প্রকাশিত হবে।' : 'Your posts will be published immediately.') : (language === 'bn' ? 'প্রতিটি পোস্ট প্রকাশের আগে মডারেটর অনুমোদন করবেন।' : 'Every post is reviewed before publication.')}</small></form>}</> : <div className="visitor-note"><span>{language === 'bn' ? 'কমিউনিটিতে পোস্ট করতে যোগ দিন।' : 'Join the community to create posts.'}</span><button onClick={() => setMode('register')}>{language === 'bn' ? 'যোগ দিন' : 'Join'}</button></div>}</div><div className="feed-toolbar"><h2>{language === 'bn' ? 'পোস্ট' : 'Posts'}</h2><div className="sort-switch"><button className={feedSort === 'relevant' ? 'active' : ''} onClick={() => setFeedSort('relevant')}>{language === 'bn' ? 'প্রাসঙ্গিক' : 'Most Relevant'}</button><button className={feedSort === 'newest' ? 'active' : ''} onClick={() => setFeedSort('newest')}>{language === 'bn' ? 'সাম্প্রতিক' : 'Newest'}</button></div></div>
                   {feedBusy && <div className="empty-feed">{language === 'bn' ? 'পোস্ট লোড হচ্ছে…' : 'Loading posts…'}</div>}
                   {!feedBusy && feedPosts.length === 0 && <div className="empty-feed"><Coffee size={28}/><strong>{language === 'bn' ? 'এখনো কোনো পোস্ট নেই' : 'No posts yet'}</strong><span>{language === 'bn' ? 'অনুমোদিত পোস্ট এখানে দেখা যাবে।' : 'Approved posts will appear here.'}</span></div>}
                   {feedPosts.map(post => <article className="post-card" key={post.id}>
