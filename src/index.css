@@ -1053,3 +1053,5 @@ body { background:#f0f2f5; color:#1c1e21; }
 .post-header-row { display:block !important; position:relative; min-height:40px; padding-right:44px; }
 .post-header-row > .post-author { display:flex; align-items:center; }
 .post-header-row > .post-menu-wrap { position:absolute; top:-5px; right:-7px; margin:0; z-index:5; }
+
+.saved-remove { margin:10px 0 12px; padding:8px 12px; border:1px solid #dce7de; border-radius:7px; background:#f5faf6; color:#176d40; font:600 12px 'Hind Siliguri',sans-serif; cursor:pointer; }
