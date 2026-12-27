@@ -630,21 +630,42 @@ const verificationToken = new URLSearchParams(window.location.search).get('token
     return new Promise((resolve,reject)=>{
       const image=new Image();
       const objectUrl=URL.createObjectURL(file);
-      image.onload=()=>{
+      image.onload=async()=>{
         URL.revokeObjectURL(objectUrl);
+        const base=(file.name.replace(/\\.[^.]+$/,'')||'photo').slice(0,80);
+        const targetBytes=250*1024;
         const maxDimension=1920;
-        const scale=Math.min(1,maxDimension/Math.max(image.naturalWidth,image.naturalHeight));
-        const canvas=document.createElement('canvas');
-        canvas.width=Math.max(1,Math.round(image.naturalWidth*scale));
-        canvas.height=Math.max(1,Math.round(image.naturalHeight*scale));
-        const context=canvas.getContext('2d');
-        if(!context){reject(new Error('Could not process this image.'));return;}
-        context.drawImage(image,0,0,canvas.width,canvas.height);
-        canvas.toBlob(blob=>{
-          if(!blob){reject(new Error('Could not compress this image.'));return;}
-          const base=(file.name.replace(/\\.[^.]+$/,'')||'photo').slice(0,80);
-          resolve(new File([blob],base+'.webp',{type:'image/webp',lastModified:Date.now()}));
-        },'image/webp',0.82);
+        const initialScale=Math.min(1,maxDimension/Math.max(image.naturalWidth,image.naturalHeight));
+        const qualities=[0.82,0.76,0.70,0.64,0.58,0.52];
+        let smallestBlob:Blob|null=null;
+        try {
+          // Reduce quality first, then dimensions, aiming for 250 KB without
+          // treating that target as a reason to destroy image quality.
+          for(const dimensionScale of [1,0.9,0.8,0.7,0.6]) {
+            const scale=initialScale*dimensionScale;
+            const canvas=document.createElement('canvas');
+            canvas.width=Math.max(1,Math.round(image.naturalWidth*scale));
+            canvas.height=Math.max(1,Math.round(image.naturalHeight*scale));
+            const context=canvas.getContext('2d');
+            if(!context) throw new Error('Could not process this image.');
+            context.drawImage(image,0,0,canvas.width,canvas.height);
+            for(const quality of qualities) {
+              const blob=await new Promise<Blob|null>(done=>canvas.toBlob(done,'image/webp',quality));
+              if(!blob) throw new Error('Could not compress this image.');
+              if(!smallestBlob||blob.size<smallestBlob.size) smallestBlob=blob;
+              if(blob.size<=targetBytes) {
+                resolve(new File([blob],base+'.webp',{type:'image/webp',lastModified:Date.now()}));
+                return;
+              }
+            }
+          }
+          // If a detailed image still exceeds the target, keep the best
+          // result rather than repeatedly shrinking it to an unusable size.
+          if(!smallestBlob) throw new Error('Could not compress this image.');
+          resolve(new File([smallestBlob],base+'.webp',{type:'image/webp',lastModified:Date.now()}));
+        } catch(error) {
+          reject(error instanceof Error?error:new Error('Could not compress this image.'));
+        }
       };
       image.onerror=()=>{URL.revokeObjectURL(objectUrl);reject(new Error('One of the selected images could not be opened.'));};
       image.src=objectUrl;
