@@ -2,7 +2,7 @@ import { FormEvent, PointerEvent, useEffect, useRef, useState } from 'react';
 import { Coffee, Users, ShieldCheck, Mail, LockKeyhole, UserRound, CheckCircle2, Bell, Camera, X, MoreHorizontal } from 'lucide-react';
 
 type AdminOverview = { counts: { pendingPosts: number; pendingMemberships: number; unresolvedReports: number }; recentActivity: Array<{ id: number; action_type: string; target_type: string; target_id: number; created_at: string; actor_name: string | null }> };
-type ActivityEntry = { id: number; action_type: string; target_type: string; target_id: number; created_at: string; actor_name: string | null };
+type ActivityEntry = { id: number; action_type: string; target_type: string; target_id: number; details?: string | null; created_at: string; actor_name: string | null };
 type FeedPost = { id:number; body:string|null; isPinned:boolean; isFeatured:boolean; isAnnouncement:boolean; commentsLocked:boolean; publishedAt:string|null; isSaved?:boolean; notificationsEnabled?:boolean; author:{id:number;username:string;name:string;avatarUrl:string|null}; commentCount:number; reactionCount:number; myReaction:string|null; photos:string[] };
 type CommentItem = { id:number; parentId:number|null; body:string; createdAt:string; edited:boolean; deleted:boolean; author:{id:number;username:string;name:string;avatarUrl:string|null}; reactionCount:number; myReaction:string|null };
 type PendingPost = { id:number; body:string|null; created_at:string; author_name:string; photos:string[] };
