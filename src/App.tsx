@@ -124,6 +124,9 @@ export default function App() {
   const [pendingPosts, setPendingPosts] = useState<PendingPost[]>([]);
   const [activityRows, setActivityRows] = useState<ActivityEntry[]>([]);
   const [reportRows,setReportRows]=useState<ReportEntry[]>([]);
+  const [rejectingPostId,setRejectingPostId]=useState<number|null>(null);
+  const [rejectionReasons,setRejectionReasons]=useState<string[]>([]);
+  const [rejectionFeedback,setRejectionFeedback]=useState('');
   const [adminBusy, setAdminBusy] = useState(false);
   const [adminError, setAdminError] = useState('');
   const [feedPosts, setFeedPosts] = useState<FeedPost[]>([]);
@@ -452,34 +455,14 @@ const verificationToken = new URLSearchParams(window.location.search).get('token
     finally{setAdminBusy(false);}
   }
 
-  async function decidePost(postId: number, decision: 'approve' | 'reject') {
-    const reasonOptions = [
-      ['spam','স্প্যাম / Spam'],['irrelevant','গ্রুপের আলোচনার সঙ্গে সম্পর্কিত নয় / Not relevant'],
-      ['misinformation','ভুল বা বিভ্রান্তিকর তথ্য / Misinformation'],['harassment','হয়রানি / Harassment'],
-      ['hate','বিদ্বেষমূলক বক্তব্য / Hate speech'],['privacy','ব্যক্তিগত তথ্য বা গোপনীয়তা / Privacy'],
-      ['copyright','কপিরাইট লঙ্ঘন / Copyright'],['low_quality','অপর্যাপ্ত বা অস্পষ্ট কনটেন্ট / Low-quality content'],
-      ['rules','গ্রুপের নিয়ম ভঙ্গ / Group rules'],['other','অন্যান্য / Other']
-    ];
-    let reasons:string[]=[];
-    let feedback='';
-    if(decision==='reject') {
-      const promptText=(language==='bn'?'প্রত্যাখ্যানের কারণ নির্বাচন করুন (একাধিক হলে কমা দিয়ে লিখুন):\n':'Select rejection reasons (separate multiple numbers with commas):\n')+reasonOptions.map((item,index)=>(index+1)+'. '+item[1]).join('\n');
-      const selected=window.prompt(promptText);
-      if(!selected)return;
-      const indexes=selected.split(',').map(value=>Number(value.trim())-1);
-      if(!indexes.length||indexes.some(index=>!Number.isInteger(index)||index<0||index>=reasonOptions.length)){setAdminError(language==='bn'?'সঠিক কারণ নির্বাচন করুন।':'Please select valid reason numbers.');return;}
-      reasons=[...new Set(indexes.map(index=>reasonOptions[index][0]))];
-      if(reasons.includes('other')||window.confirm(language==='bn'?'অতিরিক্ত ব্যাখ্যা যোগ করতে চান?':'Would you like to add further explanation?')) {
-        feedback=window.prompt(language==='bn'?'সদস্যের জন্য অতিরিক্ত ব্যাখ্যা লিখুন:':'Add an explanation for the member:')||'';
-        if(reasons.includes('other')&&!feedback.trim()){setAdminError(language==='bn'?'অন্যান্য নির্বাচন করলে ব্যাখ্যা লিখতে হবে।':'Please explain when selecting Other.');return;}
-      }
-    }
+  async function decidePost(postId: number, decision: 'approve' | 'reject', reasons:string[]=[], feedback='') {
     setAdminBusy(true); setAdminError('');
     try {
       const response = await fetch('/api/admin/posts/' + postId + '/decision', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ decision, reasons, feedback }) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'সিদ্ধান্ত সংরক্ষণ করা যায়নি।');
       setMessage(localiseApiMessage(data.message, language));
+      setRejectingPostId(null);setRejectionReasons([]);setRejectionFeedback('');
       const queue = await fetch('/api/admin/posts/pending', { credentials: 'include' });
       if (queue.ok) setPendingPosts((await queue.json()).posts);
       const summary = await fetch('/api/admin/overview', { credentials: 'include' });
@@ -489,6 +472,14 @@ const verificationToken = new URLSearchParams(window.location.search).get('token
     } catch (err) { setAdminError(err instanceof Error ? err.message : 'একটি সমস্যা হয়েছে।'); }
     finally { setAdminBusy(false); }
   }
+
+  const rejectionOptions = [
+    ['spam','স্প্যাম / Spam'],['irrelevant','গ্রুপের আলোচনার সঙ্গে সম্পর্কিত নয় / Not relevant'],
+    ['misinformation','ভুল বা বিভ্রান্তিকর তথ্য / Misinformation'],['harassment','হয়রানি / Harassment'],
+    ['hate','বিদ্বেষমূলক বক্তব্য / Hate speech'],['privacy','ব্যক্তিগত তথ্য বা গোপনীয়তা / Privacy'],
+    ['copyright','কপিরাইট লঙ্ঘন / Copyright'],['low_quality','অপর্যাপ্ত বা অস্পষ্ট কনটেন্ট / Low-quality content'],
+    ['rules','গ্রুপের নিয়ম ভঙ্গ / Group rules'],['other','অন্যান্য / Other']
+  ];
   async function manageMember(memberId:number, action:'suspend'|'ban'|'restore') {
     const reason = action === 'restore' ? '' : window.prompt(action === 'ban' ? 'Why are you banning this member?' : 'Why are you suspending this member?');
     if (action !== 'restore' && !reason?.trim()) return;
@@ -1032,6 +1023,17 @@ const verificationToken = new URLSearchParams(window.location.search).get('token
                 <div className="admin-heading-brand"><span className="admin-kicker">{language === 'bn' ? 'গ্রুপ পরিচালনা' : 'GROUP MANAGEMENT'}</span><h2>{language === 'bn' ? 'অ্যাডমিন টুলস' : 'Admin Tools'}</h2><p>চা-খোর কল্যাণ সমিতি (চাকস) · {user.displayName} · {user.role === 'admin' ? (language === 'bn' ? 'অ্যাডমিন' : 'Admin') : (language === 'bn' ? 'মডারেটর' : 'Moderator')}</p></div>
                 <button className="back-button" onClick={() => { setMode('home'); setMessage(''); }}>{language === 'bn' ? 'গ্রুপে ফিরে যান' : 'View Group'}</button>
               </div>
+              {rejectingPostId!==null && <div className="group-photo-modal-backdrop" role="presentation" onMouseDown={event=>{if(event.target===event.currentTarget&&!adminBusy)setRejectingPostId(null);}}>
+                <section className="group-photo-modal moderation-reject-modal" role="dialog" aria-modal="true" aria-labelledby="reject-post-title">
+                  <header><h3 id="reject-post-title">{language==='bn'?'পোস্ট প্রত্যাখ্যান করুন':'Decline post'}</h3><button type="button" disabled={adminBusy} onClick={()=>setRejectingPostId(null)} aria-label={language==='bn'?'বন্ধ করুন':'Close'}><X size={20}/></button></header>
+                  <p>{language==='bn'?'প্রযোজ্য সব কারণ নির্বাচন করুন। সদস্যকে এই কারণগুলো জানানো হবে।':'Select all applicable reasons. The member will receive these reasons.'}</p>
+                  <div className="moderation-reason-list">{rejectionOptions.map(([value,label])=><label key={value}><input type="checkbox" checked={rejectionReasons.includes(value)} onChange={event=>setRejectionReasons(current=>event.target.checked?[...current,value]:current.filter(item=>item!==value))}/><span>{label}</span></label>)}</div>
+                  <label className="moderation-feedback-label">{language==='bn'?'অতিরিক্ত ব্যাখ্যা':'Additional explanation'}{rejectionReasons.includes('other')?' *':''}
+                    <textarea rows={3} maxLength={1000} value={rejectionFeedback} onChange={event=>setRejectionFeedback(event.target.value)} placeholder={language==='bn'?'সদস্যকে কী সংশোধন করতে হবে তা লিখুন…':'Explain what the member should change…'}/>
+                  </label>
+                  <div className="request-actions moderation-dialog-actions"><button type="button" disabled={adminBusy||!rejectionReasons.length||(rejectionReasons.includes('other')&&!rejectionFeedback.trim())} onClick={()=>decidePost(rejectingPostId,'reject',rejectionReasons,rejectionFeedback)}>{adminBusy?(language==='bn'?'সংরক্ষণ হচ্ছে…':'Submitting…'):(language==='bn'?'প্রত্যাখ্যান ও কারণ পাঠান':'Decline & send reasons')}</button><button type="button" className="reject-button" disabled={adminBusy} onClick={()=>setRejectingPostId(null)}>{language==='bn'?'বাতিল':'Cancel'}</button></div>
+                </section>
+              </div>}
               <nav className="admin-tabs">
                 <button className={adminTab === 'overview' ? 'selected' : ''} onClick={() => { setAdminTab('overview'); setMessage(''); }}>{language === 'bn' ? 'ওভারভিউ' : 'Overview'}</button>
                 <button className={adminTab === 'posts' ? 'selected' : ''} onClick={() => { setAdminTab('posts'); setMessage(''); }}>{language === 'bn' ? 'পোস্ট' : 'Posts'}</button>
@@ -1053,7 +1055,7 @@ const verificationToken = new URLSearchParams(window.location.search).get('token
                   <div className="admin-panel"><h3>{language === 'bn' ? 'সাম্প্রতিক মডারেশন কার্যক্রম' : 'Recent Moderation Activity'}</h3>{overview.recentActivity.length ? overview.recentActivity.map(item => <div className="activity-row" key={item.id}><strong>{item.actor_name || 'System'}</strong><span>{item.action_type.replaceAll('_',' ')}</span><small>{new Date(item.created_at).toLocaleString()}</small></div>) : <p className="admin-muted">{language === 'bn' ? 'এখনো কোনো কার্যক্রম নেই।' : 'No activity yet.'}</p>}</div>
                 </>
               )}
-              {adminTab === 'posts' && <div className="admin-panel"><h3>{language === 'bn' ? 'অনুমোদনের অপেক্ষায় থাকা পোস্ট' : 'Pending Posts'}</h3>{pendingPosts.length ? pendingPosts.map(post => <div className="pending-post-row" key={post.id}><strong>{post.author_name}</strong><p>{post.body}</p><small>{new Date(post.created_at).toLocaleString()}</small><div className="request-actions"><button disabled={adminBusy} onClick={() => decidePost(post.id, 'approve')}>{language === 'bn' ? 'অনুমোদন ও প্রকাশ' : 'Approve & Publish'}</button><button className="reject-button" disabled={adminBusy} onClick={() => decidePost(post.id, 'reject')}>{language === 'bn' ? 'প্রত্যাখ্যান' : 'Decline'}</button></div></div>) : <p className="admin-muted">{language === 'bn' ? 'এখন কোনো পোস্ট অনুমোদনের অপেক্ষায় নেই।' : 'No posts are waiting for approval.'}</p>}</div>}
+              {adminTab === 'posts' && <div className="admin-panel"><h3>{language === 'bn' ? 'অনুমোদনের অপেক্ষায় থাকা পোস্ট' : 'Pending Posts'}</h3>{pendingPosts.length ? pendingPosts.map(post => <div className="pending-post-row" key={post.id}><strong>{post.author_name}</strong><p>{post.body}</p><small>{new Date(post.created_at).toLocaleString()}</small><div className="request-actions"><button disabled={adminBusy} onClick={() => decidePost(post.id, 'approve')}>{language === 'bn' ? 'অনুমোদন ও প্রকাশ' : 'Approve & Publish'}</button><button className="reject-button" disabled={adminBusy} onClick={() => {setRejectingPostId(post.id);setRejectionReasons([]);setRejectionFeedback('');setAdminError('');}}>{language === 'bn' ? 'প্রত্যাখ্যান' : 'Decline'}</button></div></div>) : <p className="admin-muted">{language === 'bn' ? 'এখন কোনো পোস্ট অনুমোদনের অপেক্ষায় নেই।' : 'No posts are waiting for approval.'}</p>}</div>}
               {adminTab === 'members' && (
                 <div className="admin-panel"><h3>{language === 'bn' ? 'সদস্যপদ অনুরোধ' : 'Membership Requests'}</h3>{requests.length ? requests.map(item => <div className="request-row" key={item.request_id}><div className="request-person"><strong>{item.display_name}</strong><span>{item.email}</span><small>{new Date(item.requested_at).toLocaleDateString()}</small></div><div className="request-actions"><button disabled={adminBusy} onClick={() => decideMembership(item.request_id, 'approve')}>{language === 'bn' ? 'অনুমোদন' : 'Approve'}</button><button className="reject-button" disabled={adminBusy} onClick={() => decideMembership(item.request_id, 'reject')}>{language === 'bn' ? 'প্রত্যাখ্যান' : 'Decline'}</button></div></div>) : <p className="admin-muted">{language === 'bn' ? 'এখন কোনো অপেক্ষমাণ যাচাইকৃত আবেদন নেই।' : 'No verified membership requests are waiting for approval.'}</p>}</div>
               )}
