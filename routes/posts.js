@@ -67,4 +67,33 @@ router.post('/', (req,res,next)=>upload.array('photos',10)(req,res,error=>{if(er
   }
 });
 
+
+async function getActiveMember(req) {
+  const rawSession=req.cookies?.chaksbook_session;
+  if(!rawSession)return null;
+  const [rows]=await getDatabasePool().execute(`SELECT u.id,u.role,u.account_status FROM user_sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>UTC_TIMESTAMP() AND u.deleted_at IS NULL LIMIT 1`,[hash(rawSession)]);
+  return rows[0]||null;
+}
+router.patch('/:postId',async(req,res)=>{
+  try{
+    const member=await getActiveMember(req);if(!member||member.account_status!=='active')return res.status(403).json({error:'পোস্ট সম্পাদনা করতে অনুমোদিত সদস্য হতে হবে।'});
+    const postId=Number(req.params.postId),body=String(req.body?.body??'').trim();if(!Number.isSafeInteger(postId)||postId<1||body.length>10000)return res.status(400).json({error:'পোস্টের তথ্য সঠিক নয়।'});
+    const pool=getDatabasePool(),[posts]=await pool.execute('SELECT id,author_id FROM posts WHERE id=? LIMIT 1',[postId]);if(!posts.length)return res.status(404).json({error:'পোস্টটি পাওয়া যায়নি。'});
+    if(Number(posts[0].author_id)!==Number(member.id))return res.status(403).json({error:'শুধু মূল পোস্টদাতা নিজের পোস্ট সম্পাদনা করতে পারবেন।'});
+    if(!body){const [photos]=await pool.execute('SELECT id FROM post_attachments WHERE post_id=? LIMIT 1',[postId]);if(!photos.length)return res.status(400).json({error:'পোস্টে লেখা অথবা অন্তত একটি ছবি থাকতে হবে।'});}
+    await pool.execute('UPDATE posts SET body=? WHERE id=?',[body||null,postId]);return res.json({message:'পোস্ট সম্পাদনা করা হয়েছে।',body:body||null});
+  }catch(error){console.error('Post edit failed:',error);return res.status(500).json({error:'পোস্ট সম্পাদনা করা যায়নি।'});}
+});
+router.delete('/:postId',async(req,res)=>{
+  try{
+    const member=await getActiveMember(req);if(!member||member.account_status!=='active')return res.status(403).json({error:'পোস্ট মুছতে অনুমোদিত সদস্য হতে হবে。'});
+    const postId=Number(req.params.postId);if(!Number.isSafeInteger(postId)||postId<1)return res.status(400).json({error:'পোস্টের তথ্য সঠিক নয়।'});
+    const pool=getDatabasePool(),[posts]=await pool.execute('SELECT id,author_id FROM posts WHERE id=? LIMIT 1',[postId]);if(!posts.length)return res.status(404).json({error:'পোস্টটি পাওয়া যায়নি।'});
+    if(Number(posts[0].author_id)!==Number(member.id)&&member.role!=='admin')return res.status(403).json({error:'শুধু নিজের পোস্ট অথবা অ্যাডমিন হিসেবে যেকোনো পোস্ট মুছতে পারবেন।'});
+    const [attachments]=await pool.execute('SELECT media_url FROM post_attachments WHERE post_id=?',[postId]);const connection=await pool.getConnection();
+    try{await connection.beginTransaction();await connection.execute('DELETE FROM post_attachments WHERE post_id=?',[postId]);await connection.execute('DELETE FROM posts WHERE id=?',[postId]);await connection.commit();}catch(error){await connection.rollback();throw error;}finally{connection.release();}
+    for(const item of attachments){const url=String(item.media_url||'');if(url.startsWith('/uploads/posts/'))try{await fs.unlink(path.join(postUploadsDir,path.basename(url)));}catch(error){if(error.code!=='ENOENT')console.error('Could not remove post image:',error);}}
+    return res.json({message:'পোস্টটি মুছে ফেলা হয়েছে।'});
+  }catch(error){console.error('Post deletion failed:',error);return res.status(500).json({error:'পোস্ট মুছে ফেলা যায়নি।'});}
+});
 export default router;
