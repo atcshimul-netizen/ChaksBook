@@ -77,6 +77,12 @@ router.post('/posts/:id/decision', async (req, res) => {
     await connection.execute('INSERT INTO moderation_actions (actor_id, action_type, target_type, target_id, details) VALUES (?, ?, \'post\', ?, ?)', [req.staff.id, decision === 'approve' ? 'post_approved' : 'post_rejected', postId, JSON.stringify({ feedback: feedback || null })]);
     const notification = decision === 'approve' ? 'আপনার পোস্টটি অনুমোদিত হয়েছে।' : 'আপনার পোস্টটি প্রত্যাখ্যান করা হয়েছে: ' + feedback;
     await connection.execute('INSERT INTO notifications (recipient_id, actor_id, type, entity_type, entity_id, message) VALUES (?, ?, ?, \'post\', ?, ?)', [post.author_id, req.staff.id, decision === 'approve' ? 'post_approved' : 'post_rejected', postId, notification]);
+    if (decision === 'approve') {
+      await connection.execute(
+        "INSERT INTO notifications (recipient_id,actor_id,type,entity_type,entity_id,message) SELECT pm.mentioned_user_id,?, 'tag','post',?,'আপনাকে একটি পোস্টে উল্লেখ করা হয়েছে।' FROM post_mentions pm JOIN users u ON u.id=pm.mentioned_user_id WHERE pm.post_id=? AND pm.mentioned_user_id<>? AND u.account_status='active' AND u.deleted_at IS NULL",
+        [post.author_id,postId,postId,post.author_id]
+      );
+    }
     await connection.commit();
     return res.json({ message: decision === 'approve' ? 'পোস্টটি প্রকাশ করা হয়েছে।' : 'পোস্টটি প্রত্যাখ্যান করা হয়েছে।' });
   } catch (error) { await connection.rollback(); throw error; }
