@@ -6,6 +6,23 @@ const router = Router();
 const hash = value => createHash('sha256').update(value).digest('hex');
 const allowedReactions = new Set(['tea','love','haha','wow','sad','angry']);
 
+
+async function resolveMentions(pool,text,authorId){
+  const names=[...new Set([...String(text||'').matchAll(/@([A-Za-z0-9._]{3,30})/g)].map(match=>match[1].toLowerCase()))].slice(0,20);
+  if(!names.length)return [];
+  const placeholders=names.map(()=>'?').join(',');
+  const [rows]=await pool.query(`SELECT id,username,display_name FROM users WHERE LOWER(username) IN (${placeholders}) AND id<>? AND account_status='active' AND deleted_at IS NULL`,[...names,authorId]);
+  return rows;
+}
+async function storeMentions(pool,table,idColumn,id,users,actorId,entityType){
+  const tableName=table==='post_mentions'?'post_mentions':'comment_mentions';
+  const fk=table==='post_mentions'?'post_id':'comment_id';
+  for(const person of users){
+    await pool.execute(`INSERT IGNORE INTO ${tableName} (${fk},mentioned_user_id) VALUES (?,?)`,[id,person.id]);
+    await pool.execute("INSERT INTO notifications (recipient_id,actor_id,type,entity_type,entity_id,message) VALUES (?,?,'tag',?,?,?)",[person.id,actorId,entityType,id,'আপনাকে একটি পোস্ট বা মন্তব্যে উল্লেখ করা হয়েছে।']);
+  }
+}
+
 async function currentUser(req) {
   const raw = req.cookies?.chaksbook_session;
   if (!raw) return null;
@@ -51,6 +68,13 @@ router.post('/posts/:postId/reaction', async (req,res) => {
   return res.json({reaction:mine?.reaction || null,reactionCount:Number(count.total)});
 });
 
+router.get('/members/search',async(req,res)=>{
+  const user=await currentUser(req);if(!user)return res.status(401).json({error:'লগইন করুন।'});
+  const query=String(req.query.q||'').trim().replace(/^@/,'').slice(0,30);
+  if(query.length<2)return res.json({members:[]});
+  const [rows]=await getDatabasePool().execute("SELECT id,username,display_name,avatar_url FROM users WHERE account_status='active' AND deleted_at IS NULL AND LOWER(username) LIKE LOWER(?) ORDER BY username LIMIT 8",[`%${query}%`]);
+  return res.json({members:rows});
+});
 router.get('/posts/:postId/comments', async (req,res) => {
   const postId=Number(req.params.postId);
   if(!Number.isSafeInteger(postId)||postId<1) return res.status(400).json({error:'পোস্টটি সঠিক নয়।'});
@@ -100,6 +124,8 @@ router.post('/posts/:postId/comments', async (req,res) => {
     "INSERT INTO comments (post_id,author_id,parent_id,body,status) VALUES (?,?,?,?, 'published')",
     [postId,user.id,parentId,body]
   );
+  const mentioned=await resolveMentions(pool,body,user.id);
+  await storeMentions(pool,'comment_mentions','comment_id',result.insertId,mentioned,user.id,'comment');
   if(recipientId!==user.id) {
     const [preference]=await pool.execute('SELECT enabled FROM post_notification_preferences WHERE user_id=? AND post_id=? LIMIT 1',[recipientId,postId]);
     if(!preference.length||preference[0].enabled) await pool.execute(
