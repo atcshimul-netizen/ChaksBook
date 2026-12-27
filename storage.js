@@ -8,3 +8,4 @@ export const uploadsRoot = process.env.CHAKSBOOK_UPLOADS_DIR
 
 export const groupUploadsDir = path.join(uploadsRoot, 'group');
 export const profileUploadsDir = path.join(uploadsRoot, 'profiles');
+export const postUploadsDir = path.join(uploadsRoot, 'posts');
