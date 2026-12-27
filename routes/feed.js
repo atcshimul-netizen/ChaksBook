@@ -24,7 +24,7 @@ router.get('/', async (req, res) => {
     `SELECT p.id, p.body, p.is_pinned, p.is_featured, p.is_announcement,
             p.comments_locked, p.published_at, p.created_at,
             EXISTS(SELECT 1 FROM saved_posts sp WHERE sp.post_id=p.id AND sp.user_id=?) AS is_saved,
-            COALESCE((SELECT pnp.enabled FROM post_notification_preferences pnp WHERE pnp.post_id=p.id AND pnp.user_id=? LIMIT 1),0) AS notifications_enabled,
+            COALESCE((SELECT pnp.enabled FROM post_notification_preferences pnp WHERE pnp.post_id=p.id AND pnp.user_id=? LIMIT 1),1) AS notifications_enabled,
             u.id AS author_id, u.username AS author_username, u.display_name AS author_name, u.avatar_url AS author_avatar,
             (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id AND c.status = 'published') AS comment_count,
             (SELECT COUNT(*) FROM post_reactions pr WHERE pr.post_id = p.id) AS reaction_count,
