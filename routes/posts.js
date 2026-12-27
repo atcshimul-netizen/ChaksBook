@@ -12,14 +12,16 @@ const postUploadsDir = path.join(uploadsRoot, 'posts');
 
 async function savePostMentions(pool,postId,authorId,body){
   const names=[...new Set([...String(body||'').matchAll(/@([A-Za-z0-9._]{3,30})/g)].map(match=>match[1].toLowerCase()))].slice(0,20);
-  if(!names.length)return;
+  if(!names.length)return [];
   const [members]=await pool.query(`SELECT id FROM users WHERE LOWER(username) IN (${names.map(()=>'?').join(',')}) AND id<>? AND account_status='active' AND deleted_at IS NULL`,[...names,authorId]);
-  for(const member of members){
-    await pool.execute('INSERT IGNORE INTO post_mentions (post_id,mentioned_user_id) VALUES (?,?)',[postId,member.id]);
-    if(['admin','moderator'].includes((await pool.execute('SELECT role FROM users WHERE id=?',[authorId]))[0][0]?.role)){
-      await pool.execute("INSERT INTO notifications (recipient_id,actor_id,type,entity_type,entity_id,message) VALUES (?,?,'tag','post',?,'আপনাকে একটি পোস্টে উল্লেখ করা হয়েছে।')",[member.id,authorId,postId]);
-    }
-  }
+  for(const member of members) await pool.execute('INSERT IGNORE INTO post_mentions (post_id,mentioned_user_id) VALUES (?,?)',[postId,member.id]);
+  return members;
+}
+async function notifyPostMentions(pool,postId,actorId){
+  await pool.execute(
+    "INSERT INTO notifications (recipient_id,actor_id,type,entity_type,entity_id,message) SELECT pm.mentioned_user_id,?,'tag','post',?,'আপনাকে একটি পোস্টে উল্লেখ করা হয়েছে।' FROM post_mentions pm JOIN users u ON u.id=pm.mentioned_user_id WHERE pm.post_id=? AND pm.mentioned_user_id<>? AND u.account_status='active' AND u.deleted_at IS NULL AND NOT EXISTS (SELECT 1 FROM notifications n WHERE n.recipient_id=pm.mentioned_user_id AND n.actor_id=? AND n.type='tag' AND n.entity_type='post' AND n.entity_id=?)",
+    [actorId,postId,postId,actorId,actorId,postId]
+  );
 }
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { files: 10, fileSize: 8 * 1024 * 1024 }, fileFilter: (_req,file,callback) => callback(null, ['image/jpeg','image/png','image/webp'].includes(file.mimetype)) });
@@ -53,7 +55,7 @@ router.post('/', (req,res,next)=>upload.array('photos',10)(req,res,error=>{if(er
       'INSERT INTO posts (author_id, body, status, published_at) VALUES (?, ?, ?, ?)',
       [members[0].id, body, status, isStaff ? new Date() : null]
     );
-    await savePostMentions(pool,result.insertId,members[0].id,body);
+    await savePostMentions(pool,result.insertId,members[0].id,body);\n    if (isStaff) await notifyPostMentions(pool,result.insertId,members[0].id);
     if (files.length) {
       await fs.mkdir(postUploadsDir,{recursive:true});
       for (let index=0; index<files.length; index++) {
@@ -95,7 +97,10 @@ router.patch('/:postId',async(req,res)=>{
     const pool=getDatabasePool(),[posts]=await pool.execute('SELECT id,author_id FROM posts WHERE id=? LIMIT 1',[postId]);if(!posts.length)return res.status(404).json({error:'পোস্টটি পাওয়া যায়নি。'});
     if(Number(posts[0].author_id)!==Number(member.id))return res.status(403).json({error:'শুধু মূল পোস্টদাতা নিজের পোস্ট সম্পাদনা করতে পারবেন।'});
     if(!body){const [photos]=await pool.execute('SELECT id FROM post_attachments WHERE post_id=? LIMIT 1',[postId]);if(!photos.length)return res.status(400).json({error:'পোস্টে লেখা অথবা অন্তত একটি ছবি থাকতে হবে।'});}
-    await pool.execute('UPDATE posts SET body=? WHERE id=?',[body||null,postId]);return res.json({message:'পোস্ট সম্পাদনা করা হয়েছে।',body:body||null});
+    await pool.execute('UPDATE posts SET body=? WHERE id=?',[body||null,postId]);
+    await pool.execute('DELETE FROM post_mentions WHERE post_id=?',[postId]);
+    await savePostMentions(pool,postId,member.id,body);
+    return res.json({message:'পোস্ট সম্পাদনা করা হয়েছে।',body:body||null});
   }catch(error){console.error('Post edit failed:',error);return res.status(500).json({error:'পোস্ট সম্পাদনা করা যায়নি।'});}
 });
 router.delete('/:postId',async(req,res)=>{
