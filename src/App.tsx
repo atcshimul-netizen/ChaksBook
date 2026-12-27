@@ -6,7 +6,7 @@ type ActivityEntry = { id: number; action_type: string; target_type: string; tar
 type FeedPost = { id:number; body:string|null; isPinned:boolean; isFeatured:boolean; isAnnouncement:boolean; commentsLocked:boolean; publishedAt:string|null; isSaved?:boolean; notificationsEnabled?:boolean; author:{id:number;username:string;name:string;avatarUrl:string|null}; commentCount:number; reactionCount:number; myReaction:string|null; photos:string[] };
 type CommentItem = { id:number; parentId:number|null; body:string; createdAt:string; edited:boolean; deleted:boolean; author:{id:number;username:string;name:string;avatarUrl:string|null}; reactionCount:number; myReaction:string|null };
 type PendingPost = { id:number; body:string|null; created_at:string; author_name:string; photos:string[] };
-type GroupRule = { id:number; title:string; description:string|null };
+type GroupRule = { id:number; title:string; description:string|null; sort_order?:number; is_active?:number };
 type RejectionDetail = { rules:GroupRule[]; feedback:string };
 type MentionMember = {id:number;username:string;display_name:string;avatar_url:string|null};
 type ReportEntry = {id:number;target_type:'post'|'comment';target_id:number;reason:string;details:string|null;created_at:string;reporter_name:string;target_body:string|null;target_author:string|null};
@@ -108,7 +108,7 @@ export default function App() {
   const profilePhotoInput=useRef<HTMLInputElement|null>(null);
 
   const [profileForm, setProfileForm] = useState({ username:'', displayName:'', bio:'', location:'', website:'', avatarUrl:'', coverUrl:'' });
-  const [adminTab, setAdminTab] = useState<'overview' | 'posts' | 'members' | 'directory' | 'reports' | 'activity'>('overview');
+  const [adminTab, setAdminTab] = useState<'overview' | 'posts' | 'members' | 'directory' | 'reports' | 'activity' | 'groupRules'>('overview');
   const [memberListTab, setMemberListTab] = useState<'all'|'suspended'|'banned'>('all');
   const [openMemberMenu, setOpenMemberMenu] = useState<number|null>(null);
   const [overview, setOverview] = useState<AdminOverview | null>(null);
@@ -128,6 +128,11 @@ export default function App() {
   const [reportRows,setReportRows]=useState<ReportEntry[]>([]);
   const [rejectingPostId,setRejectingPostId]=useState<number|null>(null);
   const [groupRules,setGroupRules]=useState<GroupRule[]>([]);
+  const [managedGroupRules,setManagedGroupRules]=useState<GroupRule[]>([]);
+  const [groupRuleTitle,setGroupRuleTitle]=useState('');
+  const [groupRuleDescription,setGroupRuleDescription]=useState('');
+  const [groupRuleOrder,setGroupRuleOrder]=useState('0');
+  const [editingGroupRuleId,setEditingGroupRuleId]=useState<number|null>(null);
   const [selectedRejectionRuleIds,setSelectedRejectionRuleIds]=useState<number[]>([]);
   const [rejectionFeedback,setRejectionFeedback]=useState('');
   const [rejectionDetail,setRejectionDetail]=useState<RejectionDetail|null>(null);
@@ -401,6 +406,12 @@ const verificationToken = new URLSearchParams(window.location.search).get('token
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || 'ড্যাশবোর্ড লোড করা যায়নি।');
         setOverview(data);
+        if (adminTab === 'groupRules' && user?.role === 'admin') {
+          const rulesResponse = await fetch('/api/admin/group-rules/manage', { credentials: 'include' });
+          const rulesData = await rulesResponse.json();
+          if (!rulesResponse.ok) throw new Error(rulesData.error || 'গ্রুপের নিয়ম লোড করা যায়নি।');
+          setManagedGroupRules(rulesData.rules || []);
+        }
         if (adminTab === 'posts') {
           const postResponse = await fetch('/api/admin/posts/pending', { credentials: 'include' });
           const postData = await postResponse.json();
@@ -461,6 +472,62 @@ const verificationToken = new URLSearchParams(window.location.search).get('token
     try{const response=await fetch('/api/admin/reports/'+reportId+'/decision',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({decision})});const data=await response.json();if(!response.ok)throw new Error(data.error||'Could not review report.');setReportRows(rows=>rows.filter(row=>row.id!==reportId));setMessage(data.message);}
     catch(err){setAdminError(err instanceof Error?err.message:'Could not review report.');}
     finally{setAdminBusy(false);}
+  }
+
+  function resetGroupRuleForm() {
+    setEditingGroupRuleId(null);
+    setGroupRuleTitle('');
+    setGroupRuleDescription('');
+    setGroupRuleOrder('0');
+  }
+
+  function editGroupRule(rule:GroupRule) {
+    setEditingGroupRuleId(rule.id);
+    setGroupRuleTitle(rule.title);
+    setGroupRuleDescription(rule.description || '');
+    setGroupRuleOrder(String(rule.sort_order ?? 0));
+    setAdminError('');
+    window.scrollTo({top:0,behavior:'smooth'});
+  }
+
+  async function saveGroupRule(event:FormEvent) {
+    event.preventDefault();
+    setAdminBusy(true);setAdminError('');
+    try {
+      const editing = editingGroupRuleId !== null;
+      const response = await fetch(editing ? '/api/admin/group-rules/'+editingGroupRuleId : '/api/admin/group-rules', {
+        method: editing ? 'PATCH' : 'POST',
+        credentials:'include',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({title:groupRuleTitle,description:groupRuleDescription,sortOrder:Number(groupRuleOrder),isActive:editing ? (managedGroupRules.find(rule=>rule.id===editingGroupRuleId)?.is_active !== 0) : true})
+      });
+      const data=await response.json();
+      if(!response.ok)throw new Error(data.error||'গ্রুপের নিয়ম সংরক্ষণ করা যায়নি।');
+      const refreshed=await fetch('/api/admin/group-rules/manage',{credentials:'include'});
+      const refreshedData=await refreshed.json();
+      if(!refreshed.ok)throw new Error(refreshedData.error||'গ্রুপের নিয়ম রিফ্রেশ করা যায়নি।');
+      setManagedGroupRules(refreshedData.rules||[]);
+      setGroupRules((refreshedData.rules||[]).filter((rule:GroupRule)=>rule.is_active!==0));
+      setMessage(localiseApiMessage(data.message,language));
+      resetGroupRuleForm();
+    } catch(err) { setAdminError(err instanceof Error?err.message:'গ্রুপের নিয়ম সংরক্ষণ করা যায়নি।'); }
+    finally { setAdminBusy(false); }
+  }
+
+  async function toggleGroupRule(rule:GroupRule) {
+    setAdminBusy(true);setAdminError('');
+    try {
+      const response=await fetch('/api/admin/group-rules/'+rule.id,{method:'PATCH',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:rule.title,description:rule.description||'',sortOrder:rule.sort_order??0,isActive:rule.is_active===0})});
+      const data=await response.json();
+      if(!response.ok)throw new Error(data.error||'নিয়মের অবস্থা পরিবর্তন করা যায়নি।');
+      const refreshed=await fetch('/api/admin/group-rules/manage',{credentials:'include'});
+      const refreshedData=await refreshed.json();
+      if(!refreshed.ok)throw new Error(refreshedData.error||'গ্রুপের নিয়ম রিফ্রেশ করা যায়নি।');
+      setManagedGroupRules(refreshedData.rules||[]);
+      setGroupRules((refreshedData.rules||[]).filter((item:GroupRule)=>item.is_active!==0));
+      setMessage(localiseApiMessage(data.message,language));
+    } catch(err) { setAdminError(err instanceof Error?err.message:'নিয়মের অবস্থা পরিবর্তন করা যায়নি।'); }
+    finally { setAdminBusy(false); }
   }
 
   async function decidePost(postId: number, decision: 'approve' | 'reject', ruleIds:number[]=[], feedback='') {
@@ -1063,6 +1130,7 @@ const verificationToken = new URLSearchParams(window.location.search).get('token
                 <button className={adminTab === 'directory' ? 'selected' : ''} onClick={() => { setAdminTab('directory'); setMemberListTab('all'); setMessage(''); }}>{language === 'bn' ? 'সকল সদস্য' : 'All Members'}</button>
                 <button className={adminTab === 'reports' ? 'selected' : ''} onClick={() => { setAdminTab('reports'); setMessage(''); }}>{language === 'bn' ? 'রিপোর্ট' : 'Reports'}</button>
                 <button className={adminTab === 'activity' ? 'selected' : ''} onClick={() => { setAdminTab('activity'); setMessage(''); }}>{language === 'bn' ? 'অ্যাক্টিভিটি লগ' : 'Activity Log'}</button>
+                {user.role==='admin' && <button className={adminTab === 'groupRules' ? 'selected' : ''} onClick={() => { setAdminTab('groupRules'); setMessage(''); resetGroupRuleForm(); }}>{language === 'bn' ? 'গ্রুপের নিয়ম' : 'Group Rules'}</button>}
               </nav>
               {adminBusy && <p className="admin-muted">{language === 'bn' ? 'তথ্য লোড হচ্ছে…' : 'Loading…'}</p>}
               {adminError && <p className="error-message">{adminError}</p>}
@@ -1116,6 +1184,24 @@ const verificationToken = new URLSearchParams(window.location.search).get('token
               {adminTab === 'activity' && (
                 <div className="admin-panel"><h3>{language === 'bn' ? 'অ্যাক্টিভিটি লগ' : 'Activity Log'}</h3>{activityRows.length ? activityRows.map(item => <div className="activity-row" key={item.id}><strong>{item.actor_name || 'System'}</strong><span>{item.action_type.replaceAll('_',' ')}</span><small>{new Date(item.created_at).toLocaleString()}</small></div>) : <p className="admin-muted">{language === 'bn' ? 'এখনো কোনো কার্যক্রম নেই।' : 'No activity yet.'}</p>}</div>
               )}
+              {adminTab === 'groupRules' && user.role==='admin' && (
+                <div className="admin-panel group-rules-panel">
+                  <h3>{language==='bn'?'গ্রুপের নিয়ম পরিচালনা':'Manage Group Rules'}</h3>
+                  <p className="admin-muted">{language==='bn'?'এখানে যোগ করা সক্রিয় নিয়মগুলো পোস্ট মডারেশনের সময় নির্বাচন করা যাবে। নিষ্ক্রিয় নিয়ম পুরোনো রেকর্ডে থাকবে, তবে নতুন করে নির্বাচন করা যাবে না।':'Active rules appear in the post moderation dialog. Inactive rules remain in existing records but cannot be selected for new decisions.'}</p>
+                  <form className="group-rule-form" onSubmit={saveGroupRule}>
+                    <label className="field"><span>{language==='bn'?'নিয়মের শিরোনাম':'Rule title'}</span><input value={groupRuleTitle} onChange={event=>setGroupRuleTitle(event.target.value)} maxLength={160} required placeholder={language==='bn'?'যেমন: অপ্রাসঙ্গিক পোস্ট নিষিদ্ধ':'e.g. No unrelated posts'}/></label>
+                    <label className="field"><span>{language==='bn'?'বিস্তারিত (ঐচ্ছিক)':'Description (optional)'}</span><textarea rows={3} maxLength={2000} value={groupRuleDescription} onChange={event=>setGroupRuleDescription(event.target.value)} placeholder={language==='bn'?'নিয়মটি সহজভাবে ব্যাখ্যা করুন':'Explain the rule clearly'}/></label>
+                    <label className="field group-rule-order"><span>{language==='bn'?'প্রদর্শনের ক্রম':'Display order'}</span><input type="number" min="0" max="65535" step="1" value={groupRuleOrder} onChange={event=>setGroupRuleOrder(event.target.value)} required/></label>
+                    <div className="request-actions"><button type="submit" disabled={adminBusy||!groupRuleTitle.trim()||!/^\d+$/.test(groupRuleOrder)}>{adminBusy?(language==='bn'?'সংরক্ষণ হচ্ছে…':'Saving…'):(editingGroupRuleId!==null?(language==='bn'?'নিয়ম আপডেট করুন':'Update rule'):(language==='bn'?'নিয়ম যোগ করুন':'Add rule'))}</button>{editingGroupRuleId!==null&&<button type="button" className="reject-button" disabled={adminBusy} onClick={resetGroupRuleForm}>{language==='bn'?'বাতিল':'Cancel edit'}</button>}</div>
+                  </form>
+                  <h3>{language==='bn'?'নিয়মের তালিকা':'Rules'} ({managedGroupRules.length})</h3>
+                  {managedGroupRules.length?managedGroupRules.map(rule=><div className="request-row group-rule-row" key={rule.id}>
+                    <div className="request-person"><strong>{rule.title}</strong>{rule.description&&<span>{rule.description}</span>}<small>{language==='bn'?'ক্রম: ':'Order: '}{rule.sort_order??0} · {rule.is_active===0?(language==='bn'?'নিষ্ক্রিয়':'Inactive'):(language==='bn'?'সক্রিয়':'Active')}</small></div>
+                    <div className="request-actions"><button type="button" disabled={adminBusy} onClick={()=>editGroupRule(rule)}>{language==='bn'?'সম্পাদনা':'Edit'}</button><button type="button" className={rule.is_active===0?'':'reject-button'} disabled={adminBusy} onClick={()=>toggleGroupRule(rule)}>{rule.is_active===0?(language==='bn'?'সক্রিয় করুন':'Activate'):(language==='bn'?'নিষ্ক্রিয় করুন':'Deactivate')}</button></div>
+                  </div>):<p className="admin-muted">{language==='bn'?'এখনো কোনো নিয়ম যোগ করা হয়নি।':'No rules have been added yet.'}</p>}
+                </div>
+              )}
+
             </div>
           ) : mode === 'account' && user ? (
             <div className="auth-result">
