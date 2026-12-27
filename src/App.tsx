@@ -534,7 +534,7 @@ const verificationToken = new URLSearchParams(window.location.search).get('token
     const index=Math.max(0,Math.min(reactionChoices.length-1,Math.floor(x/bounds.width*reactionChoices.length)));
     setReactionHighlight(reactionChoices[index].value);
   }
-  function startReactionPress(event: React.PointerEvent<HTMLButtonElement>,postId:number) {
+  function startReactionPress(event: PointerEvent<HTMLButtonElement>,postId:number) {
     if(event.pointerType==='mouse' && event.button!==0)return;
     reactionLongPressActivated.current=false;
     suppressReactionClick.current=false;
