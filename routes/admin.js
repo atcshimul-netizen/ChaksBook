@@ -157,9 +157,6 @@ router.post('/posts/:id/decision', async (req, res) => {
   if (!Number.isSafeInteger(postId) || postId < 1 || !['approve', 'reject'].includes(decision)) {
     return res.status(400).json({ error: 'অনুরোধটি সঠিক নয়।' });
   }
-  if (decision === 'reject' && !ruleIds.length && !feedback) {
-    return res.status(400).json({ error: 'গ্রুপের নিয়ম নির্বাচন করুন অথবা সদস্যের জন্য লিখিত feedback দিন।' });
-  }
   if (rawRuleIds.length !== ruleIds.length) {
     return res.status(400).json({ error: 'নির্বাচিত গ্রুপের নিয়ম সঠিক নয়।' });
   }
@@ -167,6 +164,17 @@ router.post('/posts/:id/decision', async (req, res) => {
   const connection = await getDatabasePool().getConnection();
   try {
     await connection.beginTransaction();
+    if (decision === 'reject') {
+      const [[activeRuleCount]] = await connection.query('SELECT COUNT(*) AS total FROM group_rules WHERE is_active = 1');
+      if (Number(activeRuleCount.total) > 0 && !ruleIds.length) {
+        await connection.rollback();
+        return res.status(400).json({ error: 'প্রযোজ্য গ্রুপের নিয়ম নির্বাচন করুন।' });
+      }
+      if (Number(activeRuleCount.total) === 0 && !feedback) {
+        await connection.rollback();
+        return res.status(400).json({ error: 'গ্রুপের কোনো সক্রিয় নিয়ম নেই। প্রত্যাখ্যানের কারণ লিখুন।' });
+      }
+    }
     const [rows] = await connection.execute(
       "SELECT id, author_id FROM posts WHERE id = ? AND status = 'pending' AND deleted_at IS NULL FOR UPDATE",
       [postId]
