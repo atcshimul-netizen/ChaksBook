@@ -64,8 +64,11 @@ router.post('/posts/:id/decision', async (req, res) => {
   const postId = Number(req.params.id);
   const decision = req.body?.decision;
   const feedback = String(req.body?.feedback || '').trim().slice(0, 1000);
+  const allowedReasons = new Set(['spam','irrelevant','misinformation','harassment','hate','privacy','copyright','low_quality','rules','other']);
+  const rawReasons = Array.isArray(req.body?.reasons) ? req.body.reasons : [];
+  const reasons = [...new Set(rawReasons.map(value => String(value)).filter(value => allowedReasons.has(value)))].slice(0, 10);
   if (!Number.isSafeInteger(postId) || postId < 1 || !['approve', 'reject'].includes(decision)) return res.status(400).json({ error: 'অনুরোধটি সঠিক নয়।' });
-  if (decision === 'reject' && !feedback) return res.status(400).json({ error: 'প্রত্যাখ্যানের কারণ লিখুন।' });
+  if (decision === 'reject' && (!reasons.length || (reasons.includes('other') && !feedback))) return res.status(400).json({ error: 'প্রত্যাখ্যানের কারণ নির্বাচন করুন এবং প্রয়োজন হলে বিস্তারিত লিখুন।' });
   const connection = await getDatabasePool().getConnection();
   try {
     await connection.beginTransaction();
@@ -74,8 +77,10 @@ router.post('/posts/:id/decision', async (req, res) => {
     const post = rows[0];
     const nextStatus = decision === 'approve' ? 'published' : 'rejected';
     await connection.execute('UPDATE posts SET status = ?, published_at = ? WHERE id = ?', [nextStatus, decision === 'approve' ? new Date() : null, postId]);
-    await connection.execute('INSERT INTO moderation_actions (actor_id, action_type, target_type, target_id, details) VALUES (?, ?, \'post\', ?, ?)', [req.staff.id, decision === 'approve' ? 'post_approved' : 'post_rejected', postId, JSON.stringify({ feedback: feedback || null })]);
-    const notification = decision === 'approve' ? 'আপনার পোস্টটি অনুমোদিত হয়েছে।' : 'আপনার পোস্টটি প্রত্যাখ্যান করা হয়েছে: ' + feedback;
+    await connection.execute('INSERT INTO moderation_actions (actor_id, action_type, target_type, target_id, details) VALUES (?, ?, \'post\', ?, ?)', [req.staff.id, decision === 'approve' ? 'post_approved' : 'post_rejected', postId, JSON.stringify({ reasons: decision === 'reject' ? reasons : [], feedback: feedback || null })]);
+    const reasonLabels = { spam:'স্প্যাম', irrelevant:'গ্রুপের আলোচনার সঙ্গে সম্পর্কিত নয়', misinformation:'ভুল বা বিভ্রান্তিকর তথ্য', harassment:'হয়রানি', hate:'বিদ্বেষমূলক বক্তব্য', privacy:'ব্যক্তিগত তথ্য বা গোপনীয়তা লঙ্ঘন', copyright:'কপিরাইট লঙ্ঘন', low_quality:'অপর্যাপ্ত বা অস্পষ্ট কনটেন্ট', rules:'গ্রুপের নিয়ম ভঙ্গ', other:'অন্যান্য' };
+    const reasonText = reasons.map(reason => reasonLabels[reason]).join('، ');
+    const notification = decision === 'approve' ? 'আপনার পোস্টটি অনুমোদিত হয়েছে।' : 'আপনার পোস্টটি প্রত্যাখ্যান করা হয়েছে। কারণ: ' + reasonText + (feedback ? '। বিস্তারিত: ' + feedback : '');
     await connection.execute('INSERT INTO notifications (recipient_id, actor_id, type, entity_type, entity_id, message) VALUES (?, ?, ?, \'post\', ?, ?)', [post.author_id, req.staff.id, decision === 'approve' ? 'post_approved' : 'post_rejected', postId, notification]);
     if (decision === 'approve') {
       await connection.execute(
