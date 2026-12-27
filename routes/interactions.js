@@ -209,4 +209,5 @@ router.post('/posts/:postId/notifications',async(req,res)=>{
   await pool.execute('INSERT INTO post_notification_preferences (user_id,post_id,enabled) VALUES (?,?,?) ON DUPLICATE KEY UPDATE enabled=VALUES(enabled)',[user.id,postId,enabled?1:0]);
   return res.json({enabled});
 });
-\nexport default router;
+
+export default router;
