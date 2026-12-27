@@ -1056,3 +1056,10 @@ body { background:#f0f2f5; color:#1c1e21; }
 .post-header-row > .post-menu-wrap { position:absolute; top:-5px; right:-7px; margin:0; z-index:5; }
 
 .saved-remove { margin:10px 0 12px; padding:8px 12px; border:1px solid #dce7de; border-radius:7px; background:#f5faf6; color:#176d40; font:600 12px 'Hind Siliguri',sans-serif; cursor:pointer; }
+
+.mention-suggestions { display:flex; flex-direction:column; gap:2px; max-height:190px; overflow:auto; padding:6px; border:1px solid #dce6de; border-radius:9px; background:#fff; box-shadow:0 5px 18px rgba(20,50,30,.1); }
+.mention-suggestions button { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:9px 10px; border:0; border-radius:6px; background:transparent; color:#1c2b22; text-align:left; cursor:pointer; }
+.mention-suggestions button:hover { background:#f0f7f1; }
+.mention-suggestions small { color:#6d7d72; }
+.mention-link { color:#18794e; font-weight:600; text-decoration:none; }
+.mention-link:hover { text-decoration:underline; }
