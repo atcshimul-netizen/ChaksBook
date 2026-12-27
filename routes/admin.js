@@ -303,4 +303,41 @@ router.get('/activity', async (_req, res) => {
   return res.json({ activity: rows });
 });
 
+
+router.get('/reports',async(_req,res)=>{
+  const [rows]=await getDatabasePool().query(
+    `SELECT r.id,r.target_type,r.target_id,r.reason,r.details,r.status,r.created_at,
+            reporter.id AS reporter_id,reporter.display_name AS reporter_name,
+            CASE WHEN r.target_type='post' THEN p.body ELSE c.body END AS target_body,
+            CASE WHEN r.target_type='post' THEN author.display_name ELSE comment_author.display_name END AS target_author
+     FROM reports r
+     JOIN users reporter ON reporter.id=r.reporter_id
+     LEFT JOIN posts p ON r.target_type='post' AND p.id=r.target_id
+     LEFT JOIN users author ON author.id=p.author_id
+     LEFT JOIN comments c ON r.target_type='comment' AND c.id=r.target_id
+     LEFT JOIN users comment_author ON comment_author.id=c.author_id
+     WHERE r.status='pending'
+     ORDER BY r.created_at ASC LIMIT 200`
+  );
+  return res.json({reports:rows});
+});
+router.post('/reports/:id/decision',async(req,res)=>{
+  const reportId=Number(req.params.id),decision=req.body?.decision;
+  if(!Number.isSafeInteger(reportId)||reportId<1||!['keep','remove'].includes(decision))return res.status(400).json({error:'সিদ্ধান্তটি সঠিক নয়।'});
+  const pool=getDatabasePool(),connection=await pool.getConnection();
+  try{
+    await connection.beginTransaction();
+    const [rows]=await connection.execute("SELECT id,target_type,target_id FROM reports WHERE id=? AND status='pending' FOR UPDATE",[reportId]);
+    if(!rows.length){await connection.rollback();return res.status(404).json({error:'অপেক্ষমাণ রিপোর্টটি পাওয়া যায়নি।'});}
+    const report=rows[0],next=decision==='remove'?'removed':'kept';
+    await connection.execute('UPDATE reports SET status=?,reviewed_by=?,reviewed_at=UTC_TIMESTAMP() WHERE id=?',[next,req.staff.id,reportId]);
+    if(decision==='remove'&&report.target_type==='post')await connection.execute("UPDATE posts SET status='removed',deleted_at=UTC_TIMESTAMP() WHERE id=?",[report.target_id]);
+    if(decision==='remove'&&report.target_type==='comment')await connection.execute("UPDATE comments SET status='removed',body='এই মন্তব্যটি মুছে ফেলা হয়েছে।' WHERE id=?",[report.target_id]);
+    await connection.execute('INSERT INTO moderation_actions (actor_id,action_type,target_type,target_id,details) VALUES (?,?,?,?,?)',[req.staff.id,decision==='remove'?'reported_content_removed':'report_reviewed',report.target_type,report.target_id,JSON.stringify({reportId,decision})]);
+    await connection.commit();
+    return res.json({message:decision==='remove'?'রিপোর্ট করা বিষয়টি সরানো হয়েছে।':'রিপোর্টটি পর্যালোচনা করে রাখা হয়েছে।'});
+  }catch(error){await connection.rollback();console.error('Report decision failed:',error);return res.status(500).json({error:'রিপোর্টের সিদ্ধান্ত সংরক্ষণ করা যায়নি।'});}
+  finally{connection.release();}
+});
+
 export default router;
