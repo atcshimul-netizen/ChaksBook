@@ -8,26 +8,31 @@ const router = Router();
 
 router.get('/', async (req, res) => {
   const pool = getDatabasePool();
-  const sort = req.query.sort === 'newest' ? 'newest' : 'relevant';\n  const savedOnly=req.query.saved==='1';\n  if(savedOnly&&!viewerId) return res.status(401).json({error:'সংরক্ষিত পোস্ট দেখতে লগইন করুন।'});
+  const sort = req.query.sort === 'newest' ? 'newest' : 'relevant';
+  const savedOnly=req.query.saved==='1';
   const rawSession = req.cookies?.chaksbook_session;
   let viewerId = 0;
   if (rawSession) {
     const [viewer] = await pool.execute('SELECT user_id FROM user_sessions WHERE token_hash=? AND expires_at>UTC_TIMESTAMP() LIMIT 1', [hash(rawSession)]);
     viewerId = viewer[0]?.user_id || 0;
   }
+  if(savedOnly&&!viewerId) return res.status(401).json({error:'সংরক্ষিত পোস্ট দেখতে লগইন করুন।'});
   const order = sort === 'newest'
     ? 'p.is_pinned DESC, p.published_at DESC, p.id DESC'
     : 'p.is_pinned DESC, p.is_featured DESC, p.published_at DESC, p.id DESC';
   const [posts] = await pool.query(
     `SELECT p.id, p.body, p.is_pinned, p.is_featured, p.is_announcement,
-            p.comments_locked, p.published_at, p.created_at,\n            EXISTS(SELECT 1 FROM saved_posts sp WHERE sp.post_id=p.id AND sp.user_id=?) AS is_saved,\n            COALESCE((SELECT pnp.enabled FROM post_notification_preferences pnp WHERE pnp.post_id=p.id AND pnp.user_id=? LIMIT 1),0) AS notifications_enabled,
+            p.comments_locked, p.published_at, p.created_at,
+            EXISTS(SELECT 1 FROM saved_posts sp WHERE sp.post_id=p.id AND sp.user_id=?) AS is_saved,
+            COALESCE((SELECT pnp.enabled FROM post_notification_preferences pnp WHERE pnp.post_id=p.id AND pnp.user_id=? LIMIT 1),0) AS notifications_enabled,
             u.id AS author_id, u.username AS author_username, u.display_name AS author_name, u.avatar_url AS author_avatar,
             (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id AND c.status = 'published') AS comment_count,
             (SELECT COUNT(*) FROM post_reactions pr WHERE pr.post_id = p.id) AS reaction_count,
             (SELECT pr.reaction FROM post_reactions pr WHERE pr.post_id = p.id AND pr.user_id = ? LIMIT 1) AS my_reaction
      FROM posts p JOIN users u ON u.id = p.author_id
      WHERE p.status = 'published' AND p.deleted_at IS NULL AND u.deleted_at IS NULL
-     ORDER BY ${order} LIMIT 30`, [viewerId]
+       AND (?=0 OR EXISTS(SELECT 1 FROM saved_posts sp2 WHERE sp2.post_id=p.id AND sp2.user_id=?))
+     ORDER BY ${order} LIMIT 30`, [viewerId,viewerId,viewerId,Number(savedOnly),viewerId]
   );
   const ids = posts.map(p => p.id);
   let attachments = [];
