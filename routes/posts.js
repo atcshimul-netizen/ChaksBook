@@ -9,6 +9,19 @@ import { getDatabasePool } from '../db.js';
 const router = Router();
 const hash = value => createHash('sha256').update(value).digest('hex');
 const postUploadsDir = path.join(uploadsRoot, 'posts');
+
+async function savePostMentions(pool,postId,authorId,body){
+  const names=[...new Set([...String(body||'').matchAll(/@([A-Za-z0-9._]{3,30})/g)].map(match=>match[1].toLowerCase()))].slice(0,20);
+  if(!names.length)return;
+  const [members]=await pool.query(`SELECT id FROM users WHERE LOWER(username) IN (${names.map(()=>'?').join(',')}) AND id<>? AND account_status='active' AND deleted_at IS NULL`,[...names,authorId]);
+  for(const member of members){
+    await pool.execute('INSERT IGNORE INTO post_mentions (post_id,mentioned_user_id) VALUES (?,?)',[postId,member.id]);
+    if(['admin','moderator'].includes((await pool.execute('SELECT role FROM users WHERE id=?',[authorId]))[0][0]?.role)){
+      await pool.execute("INSERT INTO notifications (recipient_id,actor_id,type,entity_type,entity_id,message) VALUES (?,?,'tag','post',?,'আপনাকে একটি পোস্টে উল্লেখ করা হয়েছে।')",[member.id,authorId,postId]);
+    }
+  }
+}
+
 const upload = multer({ storage: multer.memoryStorage(), limits: { files: 10, fileSize: 8 * 1024 * 1024 }, fileFilter: (_req,file,callback) => callback(null, ['image/jpeg','image/png','image/webp'].includes(file.mimetype)) });
 
 router.post('/', (req,res,next)=>upload.array('photos',10)(req,res,error=>{if(error)return res.status(400).json({error:'ছবি আপলোড করা যায়নি। JPEG, PNG বা WebP ছবি দিন (প্রতি ছবি সর্বোচ্চ ৮ MB, সর্বোচ্চ ১০টি)।'});next();}), async (req, res) => {
@@ -40,6 +53,7 @@ router.post('/', (req,res,next)=>upload.array('photos',10)(req,res,error=>{if(er
       'INSERT INTO posts (author_id, body, status, published_at) VALUES (?, ?, ?, ?)',
       [members[0].id, body, status, isStaff ? new Date() : null]
     );
+    await savePostMentions(pool,result.insertId,members[0].id,body);
     if (files.length) {
       await fs.mkdir(postUploadsDir,{recursive:true});
       for (let index=0; index<files.length; index++) {
