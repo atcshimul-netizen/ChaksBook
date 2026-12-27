@@ -51,13 +51,32 @@ router.get('/overview', async (req, res) => {
 });
 
 router.get('/posts/pending', async (_req, res) => {
-  const [rows] = await getDatabasePool().query(
+  const pool = getDatabasePool();
+  const [rows] = await pool.query(
     `SELECT p.id, p.body, p.created_at, u.id AS author_id, u.display_name AS author_name
      FROM posts p JOIN users u ON u.id = p.author_id
      WHERE p.status = 'pending' AND p.deleted_at IS NULL
      ORDER BY p.created_at ASC LIMIT 100`
   );
-  return res.json({ posts: rows });
+  const ids = rows.map(post => post.id);
+  let attachments = [];
+  if (ids.length) {
+    const placeholders = ids.map(() => '?').join(',');
+    const [items] = await pool.query(
+      `SELECT post_id, media_url, sort_order FROM post_attachments
+       WHERE post_id IN (${placeholders}) ORDER BY sort_order ASC`,
+      ids
+    );
+    attachments = items;
+  }
+  const photosByPost = new Map();
+  for (const item of attachments) {
+    if (!photosByPost.has(item.post_id)) photosByPost.set(item.post_id, []);
+    photosByPost.get(item.post_id).push(item.media_url);
+  }
+  return res.json({
+    posts: rows.map(post => ({ ...post, photos: photosByPost.get(post.id) || [] }))
+  });
 });
 
 router.post('/posts/:id/decision', async (req, res) => {
