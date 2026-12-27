@@ -527,18 +527,20 @@ const verificationToken = new URLSearchParams(window.location.search).get('token
   }, [mode, feedSort]);
 
   const reactionChoices = [{value:'tea',label:'Tea',emoji:'☕'},{value:'love',label:'Love',emoji:'❤️'},{value:'haha',label:'Haha',emoji:'😂'},{value:'wow',label:'Wow',emoji:'😮'},{value:'sad',label:'Sad',emoji:'😢'},{value:'angry',label:'Angry',emoji:'😡'}];
-  function reactionPointerMove(event: PointerEvent<HTMLButtonElement>) {
+  function reactionPointerMove(event: PointerEvent<HTMLDivElement>) {
     if (!reactionLongPressActivated.current || !reactionPickerRef.current) return;
-    const bounds=reactionPickerRef.current.getBoundingClientRect();
-    const x=Math.max(0,Math.min(bounds.width-1,event.clientX-bounds.left));
-    const index=Math.max(0,Math.min(reactionChoices.length-1,Math.floor(x/bounds.width*reactionChoices.length)));
-    setReactionHighlight(reactionChoices[index].value);
+    const buttons = Array.from(reactionPickerRef.current.querySelectorAll<HTMLButtonElement>('button[data-reaction]'));
+    if (!buttons.length) return;
+    const hovered = buttons.find(button => {
+      const rect = button.getBoundingClientRect();
+      return event.clientX >= rect.left && event.clientX <= rect.right && event.clientY >= rect.top && event.clientY <= rect.bottom;
+    });
+    if (hovered?.dataset.reaction) setReactionHighlight(hovered.dataset.reaction);
   }
   function startReactionPress(event: PointerEvent<HTMLButtonElement>,postId:number) {
     if(event.pointerType==='mouse' && event.button!==0)return;
     reactionLongPressActivated.current=false;
     suppressReactionClick.current=false;
-    try{event.currentTarget.setPointerCapture(event.pointerId);}catch{/* capture may be unavailable */}
     reactionHoldTimer.current=window.setTimeout(()=>{
       reactionLongPressActivated.current=true;
       suppressReactionClick.current=true;
@@ -555,6 +557,11 @@ const verificationToken = new URLSearchParams(window.location.search).get('token
       choosePostReaction(postId,selected);
     }
   }
+  function cancelReactionPress() {
+    if(reactionHoldTimer.current!==null){window.clearTimeout(reactionHoldTimer.current);reactionHoldTimer.current=null;}
+    reactionLongPressActivated.current=false;
+  }
+  
   async function choosePostReaction(postId:number,reaction:string|null) {
     if (!user || user.accountStatus !== 'active') { setMode('login'); return; }
     setReactionMenu(null);
@@ -758,7 +765,7 @@ const verificationToken = new URLSearchParams(window.location.search).get('token
                     {post.body && <p className="post-body">{post.body}</p>}
                     {post.photos.length > 0 && <div className={post.photos.length > 1 ? 'post-photos multi' : 'post-photos'}>{post.photos.map((photo,index) => <img key={index} src={photo} alt="Post attachment"/>)}</div>}
                     <div className="post-stats"><span>{post.reactionCount.toLocaleString()} {language === 'bn' ? 'রিঅ্যাকশন' : 'reactions'}</span><button className="comment-count-link" onClick={()=>openComments(post)}>{post.commentCount.toLocaleString()} {language === 'bn' ? 'মন্তব্য' : 'comments'}</button></div>
-                    <div className="post-actions"><div className="reaction-control"><button className={post.myReaction?'reacted':''} onPointerDown={e=>startReactionPress(e,post.id)} onPointerMove={reactionPointerMove} onPointerUp={()=>finishReactionPress(post.id)} onPointerCancel={()=>{if(reactionHoldTimer.current!==null)window.clearTimeout(reactionHoldTimer.current);reactionHoldTimer.current=null;reactionLongPressActivated.current=false;}} onContextMenu={e=>e.preventDefault()} onClick={()=>{if(suppressReactionClick.current){suppressReactionClick.current=false;return;}setReactionHighlight('tea');setReactionMenu(reactionMenu===post.id?null:post.id);}}>{reactionChoices.find(r=>r.value===post.myReaction)?.emoji||'☕'} {reactionChoices.find(r=>r.value===post.myReaction)?.label|| (language==='bn'?'চা':'Tea')}</button>{reactionMenu===post.id && <div className="reaction-picker" ref={reactionPickerRef}>{reactionChoices.map(r=><button className={reactionHighlight===r.value?'highlighted':''} key={r.value} title={r.label} aria-label={r.label} onPointerEnter={()=>setReactionHighlight(r.value)} onClick={()=>choosePostReaction(post.id,r.value)}>{r.emoji}</button>)}</div>}</div><button onClick={()=>openComments(post)}>💬 {language === 'bn' ? 'মন্তব্য' : 'Comment'}</button><button onClick={()=>{navigator.clipboard?.writeText(window.location.origin+'/#post-'+post.id);setMessage(language==='bn'?'পোস্টের লিংক কপি হয়েছে।':'Post link copied.');}}>↗ {language === 'bn' ? 'শেয়ার' : 'Share'}</button></div>
+                    <div className="post-actions"><div className="reaction-control" onPointerMove={reactionPointerMove} onPointerUp={()=>finishReactionPress(post.id)} onPointerCancel={cancelReactionPress}><button className={post.myReaction?'reacted':''} onPointerDown={e=>startReactionPress(e,post.id)} onContextMenu={e=>e.preventDefault()} onClick={()=>{if(suppressReactionClick.current){suppressReactionClick.current=false;return;}if(post.myReaction==='tea'){choosePostReaction(post.id,null);return;}if(post.myReaction){choosePostReaction(post.id,null);return;}choosePostReaction(post.id,'tea');}}>{reactionChoices.find(r=>r.value===post.myReaction)?.emoji||'☕'} {reactionChoices.find(r=>r.value===post.myReaction)?.label|| (language==='bn'?'চা':'Tea')}</button>{reactionMenu===post.id && <div className="reaction-picker" ref={reactionPickerRef}>{reactionChoices.map(r=><button data-reaction={r.value} className={reactionHighlight===r.value?'highlighted':''} key={r.value} title={r.label} aria-label={r.label} onPointerEnter={()=>setReactionHighlight(r.value)} onClick={()=>choosePostReaction(post.id,r.value)}>{r.emoji}</button>)}</div>}</div><button onClick={()=>openComments(post)}>💬 {language === 'bn' ? 'মন্তব্য' : 'Comment'}</button><button onClick={()=>{navigator.clipboard?.writeText(window.location.origin+'/#post-'+post.id);setMessage(language==='bn'?'পোস্টের লিংক কপি হয়েছে।':'Post link copied.');}}>↗ {language === 'bn' ? 'শেয়ার' : 'Share'}</button></div>
                   </article>)}
                 </section>
                  </>}
