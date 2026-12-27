@@ -110,6 +110,8 @@ export default function App() {
   const [profileForm, setProfileForm] = useState({ username:'', displayName:'', bio:'', location:'', website:'', avatarUrl:'', coverUrl:'' });
   const [adminTab, setAdminTab] = useState<'overview' | 'posts' | 'members' | 'directory' | 'reports' | 'activity' | 'groupRules'>('overview');
   const [memberListTab, setMemberListTab] = useState<'all'|'suspended'|'banned'>('all');
+  const [memberDirectoryQuery,setMemberDirectoryQuery]=useState('');
+  const [memberDirectoryRole,setMemberDirectoryRole]=useState<'all'|'member'|'moderator'|'admin'>('all');
   const [openMemberMenu, setOpenMemberMenu] = useState<number|null>(null);
   const [overview, setOverview] = useState<AdminOverview | null>(null);
   const [requests, setRequests] = useState<MembershipRequest[]>([]);
@@ -1181,8 +1183,23 @@ const verificationToken = new URLSearchParams(window.location.search).get('token
                     <button className={memberListTab==='suspended'?'selected':''} onClick={()=>{setOpenMemberMenu(null);setMemberListTab('suspended');}}>{language==='bn'?'স্থগিত':'Suspended'} ({suspendedMembers.length})</button>
                     <button className={memberListTab==='banned'?'selected':''} onClick={()=>{setOpenMemberMenu(null);setMemberListTab('banned');}}>{language==='bn'?'নিষিদ্ধ':'Banned'} ({bannedMembers.length})</button>
                   </nav>
-                  <h3>{memberListTab==='all'?(language==='bn'?'সকল সদস্য':'Member Directory') : memberListTab==='suspended'?(language==='bn'?'স্থগিত সদস্য':'Suspended Members'):(language==='bn'?'নিষিদ্ধ সদস্য':'Banned Members')} ({(memberListTab==='all'?adminMembers:memberListTab==='suspended'?suspendedMembers:bannedMembers).length})</h3>
-                  {(memberListTab==='all'?adminMembers:memberListTab==='suspended'?suspendedMembers:bannedMembers).length ? (memberListTab==='all'?adminMembers:memberListTab==='suspended'?suspendedMembers:bannedMembers).map(member=><div className="request-row member-directory-row" key={member.id}>
+                   {(() => {
+                     const sourceMembers=memberListTab==='all'?adminMembers:memberListTab==='suspended'?suspendedMembers:bannedMembers;
+                     const query=memberDirectoryQuery.trim().toLocaleLowerCase();
+                     const visibleMembers=sourceMembers.filter(member=>{
+                       const matchesQuery=!query||[member.display_name,member.username,member.email||''].some(value=>value.toLocaleLowerCase().includes(query));
+                       return matchesQuery&&(memberDirectoryRole==='all'||member.role===memberDirectoryRole);
+                     });
+                     return <>
+                       <div className="member-directory-tools">
+                         <input type="search" value={memberDirectoryQuery} onChange={event=>setMemberDirectoryQuery(event.target.value)} placeholder={language==='bn'?'নাম, ইউজারনেম বা ইমেইল দিয়ে খুঁজুন…':'Search name, username or email…'} aria-label={language==='bn'?'সদস্য খুঁজুন':'Search members'}/>
+                         <select value={memberDirectoryRole} onChange={event=>setMemberDirectoryRole(event.target.value as 'all'|'member'|'moderator'|'admin')} aria-label={language==='bn'?'ভূমিকা অনুযায়ী ফিল্টার':'Filter by role'}>
+                           <option value="all">{language==='bn'?'সব ভূমিকা':'All roles'}</option><option value="member">{language==='bn'?'সদস্য':'Members'}</option><option value="moderator">{language==='bn'?'মডারেটর':'Moderators'}</option><option value="admin">{language==='bn'?'অ্যাডমিন':'Admins'}</option>
+                         </select>
+                       </div>
+                       <div className="member-directory-result-count">{language==='bn'?'দেখানো হচ্ছে ':'Showing '}{visibleMembers.length}{language==='bn'?' / ':' of '}{sourceMembers.length}{language==='bn'?' জন সদস্য':' members'}</div>
+                       <h3>{memberListTab==='all'?(language==='bn'?'সকল সদস্য':'Member Directory') : memberListTab==='suspended'?(language==='bn'?'স্থগিত সদস্য':'Suspended Members'):(language==='bn'?'নিষিদ্ধ সদস্য':'Banned Members')} ({visibleMembers.length})</h3>
+                       {visibleMembers.length ? visibleMembers.map(member=><div className="request-row member-directory-row" key={member.id}>
                     <div className="request-person"><strong>{member.display_name}</strong><span>{member.email||'—'} · @{member.username}</span>
                       <small>{language==='bn'?'অবস্থা: ':'Status: '}{member.account_status} · {language==='bn'?'ভূমিকা: ':'Role: '}{member.role} · {language==='bn'?'যোগ দিয়েছেন: ':'Joined: '}{new Date(member.created_at).toLocaleDateString()}</small>
                       {memberListTab==='suspended' && <small>{language==='bn'?'স্থগিতের শেষ সময়: ':'Suspension ends: '}{member.suspended_until?new Date(member.suspended_until).toLocaleString():'—'}</small>}
@@ -1202,7 +1219,9 @@ const verificationToken = new URLSearchParams(window.location.search).get('token
                         </>}
                       </div>}
                     </div>
-                  </div>) : <p className="admin-muted">{language==='bn'?'কোনো সদস্য পাওয়া যায়নি।':'No members found.'}</p>}
+                  </div>) : <p className="admin-muted">{language==='bn'?'এই ফিল্টারে কোনো সদস্য পাওয়া যায়নি।':'No members match these filters.'}</p>}
+                     </>;
+                   })()}
                 </div>
               )}
               {adminTab === 'reports' && <div className="admin-panel"><h3>{language==='bn'?'অমীমাংসিত রিপোর্ট':'Unresolved Reports'}</h3>{reportRows.length?reportRows.map(report=><div className="pending-post-row" key={report.id}><strong>{report.target_type==='post'?'Post':'Comment'} · {report.target_author||'Unknown author'}</strong><p>{report.target_body||'Content unavailable'}</p><small>Reported by {report.reporter_name} · {report.reason.replaceAll('_',' ')} · {new Date(report.created_at).toLocaleString()}</small>{report.details&&<p>{report.details}</p>}<div className="request-actions"><button disabled={adminBusy} onClick={()=>decideReport(report.id,'keep')}>Keep content</button><button className="reject-button" disabled={adminBusy} onClick={()=>decideReport(report.id,'remove')}>Remove content</button></div></div>):<p className="admin-muted">No unresolved reports.</p>}</div>}
