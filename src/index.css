@@ -1100,3 +1100,20 @@ body { background:#f0f2f5; color:#1c1e21; }
  .pending-post-photos img { max-height:360px; }
  .pending-post-photos.multi img { height:150px; }
 }
+
+
+/* Admin group rules management */
+.group-rule-form { display:grid; gap:12px; padding:16px; margin:14px 0 22px; border:1px solid #e1e9e2; border-radius:12px; background:#fbfdfb; }
+.group-rule-form .field { margin:0; }
+.group-rule-form .field input,
+.group-rule-form .field textarea { width:100%; box-sizing:border-box; }
+.group-rule-order { max-width:180px; }
+.group-rule-row { align-items:center; gap:14px; }
+.group-rule-row .request-person { min-width:0; }
+.group-rule-row .request-person span { white-space:pre-wrap; }
+.group-rule-row .request-actions { flex-wrap:wrap; }
+@media(max-width:600px) {
+  .group-rule-row { align-items:flex-start; flex-direction:column; }
+  .group-rule-row .request-actions { width:100%; }
+  .group-rule-row .request-actions button { flex:1; }
+}
