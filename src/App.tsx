@@ -5,7 +5,7 @@ type AdminOverview = { counts: { pendingPosts: number; pendingMemberships: numbe
 type ActivityEntry = { id: number; action_type: string; target_type: string; target_id: number; created_at: string; actor_name: string | null };
 type FeedPost = { id:number; body:string|null; isPinned:boolean; isFeatured:boolean; isAnnouncement:boolean; commentsLocked:boolean; publishedAt:string|null; isSaved?:boolean; notificationsEnabled?:boolean; author:{id:number;username:string;name:string;avatarUrl:string|null}; commentCount:number; reactionCount:number; myReaction:string|null; photos:string[] };
 type CommentItem = { id:number; parentId:number|null; body:string; createdAt:string; edited:boolean; deleted:boolean; author:{id:number;username:string;name:string;avatarUrl:string|null}; reactionCount:number; myReaction:string|null };
-type PendingPost = { id:number; body:string; created_at:string; author_name:string };
+type PendingPost = { id:number; body:string; created_at:string; author_name:string };\ntype ReportEntry = {id:number;target_type:'post'|'comment';target_id:number;reason:string;details:string|null;created_at:string;reporter_name:string;target_body:string|null;target_author:string|null};
 type MembershipRequest = { request_id: number; user_id: number; display_name: string; email: string; requested_at: string };
 type AdminMember = { id:number; display_name:string; email:string|null; username:string; avatar_url:string|null; role:'member'|'moderator'|'admin'; account_status:'pending'|'active'|'suspended'|'banned'; email_verified_at:string|null; created_at:string; last_login_at:string|null; ban_reason:string|null; banned_at:string|null; suspended_until:string|null };
 
@@ -104,7 +104,7 @@ export default function App() {
   const profilePhotoInput=useRef<HTMLInputElement|null>(null);
 
   const [profileForm, setProfileForm] = useState({ username:'', displayName:'', bio:'', location:'', website:'', avatarUrl:'', coverUrl:'' });
-  const [adminTab, setAdminTab] = useState<'overview' | 'posts' | 'members' | 'directory' | 'activity'>('overview');
+  const [adminTab, setAdminTab] = useState<'overview' | 'posts' | 'members' | 'directory' | 'reports' | 'activity'>('overview');
   const [memberListTab, setMemberListTab] = useState<'all'|'suspended'|'banned'>('all');
   const [openMemberMenu, setOpenMemberMenu] = useState<number|null>(null);
   const [overview, setOverview] = useState<AdminOverview | null>(null);
@@ -120,7 +120,7 @@ export default function App() {
   const [groupTab, setGroupTab] = useState<'discussion'|'members'|'media'|'about'|'saved'>('discussion');
   const [groupMembers, setGroupMembers] = useState<Array<{id:number;display_name:string;username:string;avatar_url:string|null;role:string}>>([]);
   const [pendingPosts, setPendingPosts] = useState<PendingPost[]>([]);
-  const [activityRows, setActivityRows] = useState<ActivityEntry[]>([]);
+  const [activityRows, setActivityRows] = useState<ActivityEntry[]>([]);\n  const [reportRows,setReportRows]=useState<ReportEntry[]>([]);
   const [adminBusy, setAdminBusy] = useState(false);
   const [adminError, setAdminError] = useState('');
   const [feedPosts, setFeedPosts] = useState<FeedPost[]>([]);
@@ -418,6 +418,12 @@ const verificationToken = new URLSearchParams(window.location.search).get('token
           setSuspendedMembers(suspendedData.members || []);
           setBannedMembers(bannedData.members || []);
         }
+        if (adminTab === 'reports') {
+          const reportResponse=await fetch('/api/admin/reports',{credentials:'include'});
+          const reportData=await reportResponse.json();
+          if(!reportResponse.ok)throw new Error(reportData.error||'Reports could not be loaded.');
+          setReportRows(reportData.reports||[]);
+        }
         if (adminTab === 'activity') {
           const activityResponse = await fetch('/api/admin/activity', { credentials: 'include' });
           const activityData = await activityResponse.json();
@@ -432,6 +438,14 @@ const verificationToken = new URLSearchParams(window.location.search).get('token
     };
     load();
   }, [mode, adminTab, memberListTab]);
+
+  async function decideReport(reportId:number,decision:'keep'|'remove') {
+    if(decision==='remove'&&!window.confirm('Remove the reported content?'))return;
+    setAdminBusy(true);setAdminError('');
+    try{const response=await fetch('/api/admin/reports/'+reportId+'/decision',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({decision})});const data=await response.json();if(!response.ok)throw new Error(data.error||'Could not review report.');setReportRows(rows=>rows.filter(row=>row.id!==reportId));setMessage(data.message);}
+    catch(err){setAdminError(err instanceof Error?err.message:'Could not review report.');}
+    finally{setAdminBusy(false);}
+  }
 
   async function decidePost(postId: number, decision: 'approve' | 'reject') {
     const feedback = decision === 'reject' ? window.prompt('পোস্ট প্রত্যাখ্যানের কারণ লিখুন:') : '';
@@ -974,6 +988,7 @@ const verificationToken = new URLSearchParams(window.location.search).get('token
                 <button className={adminTab === 'posts' ? 'selected' : ''} onClick={() => { setAdminTab('posts'); setMessage(''); }}>{language === 'bn' ? 'পোস্ট' : 'Posts'}</button>
                 <button className={adminTab === 'members' ? 'selected' : ''} onClick={() => { setAdminTab('members'); setMessage(''); }}>{language === 'bn' ? 'সদস্যপদ অনুরোধ' : 'Membership Requests'}</button>
                 <button className={adminTab === 'directory' ? 'selected' : ''} onClick={() => { setAdminTab('directory'); setMemberListTab('all'); setMessage(''); }}>{language === 'bn' ? 'সকল সদস্য' : 'All Members'}</button>
+                <button className={adminTab === 'reports' ? 'selected' : ''} onClick={() => { setAdminTab('reports'); setMessage(''); }}>{language === 'bn' ? 'রিপোর্ট' : 'Reports'}</button>
                 <button className={adminTab === 'activity' ? 'selected' : ''} onClick={() => { setAdminTab('activity'); setMessage(''); }}>{language === 'bn' ? 'অ্যাক্টিভিটি লগ' : 'Activity Log'}</button>
               </nav>
               {adminBusy && <p className="admin-muted">{language === 'bn' ? 'তথ্য লোড হচ্ছে…' : 'Loading…'}</p>}
@@ -1024,6 +1039,7 @@ const verificationToken = new URLSearchParams(window.location.search).get('token
                   </div>) : <p className="admin-muted">{language==='bn'?'কোনো সদস্য পাওয়া যায়নি।':'No members found.'}</p>}
                 </div>
               )}
+              {adminTab === 'reports' && <div className="admin-panel"><h3>{language==='bn'?'অমীমাংসিত রিপোর্ট':'Unresolved Reports'}</h3>{reportRows.length?reportRows.map(report=><div className="pending-post-row" key={report.id}><strong>{report.target_type==='post'?'Post':'Comment'} · {report.target_author||'Unknown author'}</strong><p>{report.target_body||'Content unavailable'}</p><small>Reported by {report.reporter_name} · {report.reason.replaceAll('_',' ')} · {new Date(report.created_at).toLocaleString()}</small>{report.details&&<p>{report.details}</p>}<div className="request-actions"><button disabled={adminBusy} onClick={()=>decideReport(report.id,'keep')}>Keep content</button><button className="reject-button" disabled={adminBusy} onClick={()=>decideReport(report.id,'remove')}>Remove content</button></div></div>):<p className="admin-muted">No unresolved reports.</p>}</div>}
               {adminTab === 'activity' && (
                 <div className="admin-panel"><h3>{language === 'bn' ? 'অ্যাক্টিভিটি লগ' : 'Activity Log'}</h3>{activityRows.length ? activityRows.map(item => <div className="activity-row" key={item.id}><strong>{item.actor_name || 'System'}</strong><span>{item.action_type.replaceAll('_',' ')}</span><small>{new Date(item.created_at).toLocaleString()}</small></div>) : <p className="admin-muted">{language === 'bn' ? 'এখনো কোনো কার্যক্রম নেই।' : 'No activity yet.'}</p>}</div>
               )}
