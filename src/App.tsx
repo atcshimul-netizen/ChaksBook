@@ -136,6 +136,8 @@ export default function App() {
   const [replyTo, setReplyTo] = useState<CommentItem | null>(null);
   const [reactionMenu, setReactionMenu] = useState<number | null>(null);
   const [reactionHighlight, setReactionHighlight] = useState<string>('tea');
+  const reactionHighlightRef = useRef<string>('tea');
+  const reactionPointerId = useRef<number|null>(null);
   const reactionPickerRef = useRef<HTMLDivElement|null>(null);
   const reactionHoldTimer = useRef<number | null>(null);
   const reactionLongPressActivated = useRef(false);
@@ -530,20 +532,27 @@ const verificationToken = new URLSearchParams(window.location.search).get('token
   function reactionPointerMove(event: PointerEvent<HTMLDivElement>) {
     if (!reactionLongPressActivated.current || !reactionPickerRef.current) return;
     const buttons = Array.from(reactionPickerRef.current.querySelectorAll<HTMLButtonElement>('button[data-reaction]'));
-    if (!buttons.length) return;
     const hovered = buttons.find(button => {
       const rect = button.getBoundingClientRect();
       return event.clientX >= rect.left && event.clientX <= rect.right && event.clientY >= rect.top && event.clientY <= rect.bottom;
     });
-    if (hovered?.dataset.reaction) setReactionHighlight(hovered.dataset.reaction);
+    if (hovered?.dataset.reaction) {
+      reactionHighlightRef.current = hovered.dataset.reaction;
+      setReactionHighlight(hovered.dataset.reaction);
+    }
   }
-  function startReactionPress(event: PointerEvent<HTMLButtonElement>,postId:number) {
+  function startReactionPress(event: PointerEvent<HTMLDivElement>,postId:number) {
     if(event.pointerType==='mouse' && event.button!==0)return;
+    reactionPointerId.current=event.pointerId;
+    try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* capture may be unavailable */ }
     reactionLongPressActivated.current=false;
     suppressReactionClick.current=false;
+    reactionHighlightRef.current='tea';
+    setReactionHighlight('tea');
     reactionHoldTimer.current=window.setTimeout(()=>{
       reactionLongPressActivated.current=true;
       suppressReactionClick.current=true;
+      reactionHighlightRef.current='tea';
       setReactionHighlight('tea');
       setReactionMenu(postId);
     },320);
@@ -551,15 +560,17 @@ const verificationToken = new URLSearchParams(window.location.search).get('token
   function finishReactionPress(postId:number) {
     if(reactionHoldTimer.current!==null){window.clearTimeout(reactionHoldTimer.current);reactionHoldTimer.current=null;}
     if(reactionLongPressActivated.current){
-      const selected=reactionHighlight;
+      const selected=reactionHighlightRef.current;
       reactionLongPressActivated.current=false;
       suppressReactionClick.current=true;
       choosePostReaction(postId,selected);
     }
+    reactionPointerId.current=null;
   }
   function cancelReactionPress() {
     if(reactionHoldTimer.current!==null){window.clearTimeout(reactionHoldTimer.current);reactionHoldTimer.current=null;}
     reactionLongPressActivated.current=false;
+    reactionPointerId.current=null;
   }
   
   async function choosePostReaction(postId:number,reaction:string|null) {
@@ -765,7 +776,7 @@ const verificationToken = new URLSearchParams(window.location.search).get('token
                     {post.body && <p className="post-body">{post.body}</p>}
                     {post.photos.length > 0 && <div className={post.photos.length > 1 ? 'post-photos multi' : 'post-photos'}>{post.photos.map((photo,index) => <img key={index} src={photo} alt="Post attachment"/>)}</div>}
                     <div className="post-stats"><span>{post.reactionCount.toLocaleString()} {language === 'bn' ? 'রিঅ্যাকশন' : 'reactions'}</span><button className="comment-count-link" onClick={()=>openComments(post)}>{post.commentCount.toLocaleString()} {language === 'bn' ? 'মন্তব্য' : 'comments'}</button></div>
-                    <div className="post-actions"><div className="reaction-control" onPointerMove={reactionPointerMove} onPointerUp={()=>finishReactionPress(post.id)} onPointerCancel={cancelReactionPress}><button className={post.myReaction?'reacted':''} onPointerDown={e=>startReactionPress(e,post.id)} onContextMenu={e=>e.preventDefault()} onClick={()=>{if(suppressReactionClick.current){suppressReactionClick.current=false;return;}if(post.myReaction==='tea'){choosePostReaction(post.id,null);return;}if(post.myReaction){choosePostReaction(post.id,null);return;}choosePostReaction(post.id,'tea');}}>{reactionChoices.find(r=>r.value===post.myReaction)?.emoji||'☕'} {reactionChoices.find(r=>r.value===post.myReaction)?.label|| (language==='bn'?'চা':'Tea')}</button>{reactionMenu===post.id && <div className="reaction-picker" ref={reactionPickerRef}>{reactionChoices.map(r=><button data-reaction={r.value} className={reactionHighlight===r.value?'highlighted':''} key={r.value} title={r.label} aria-label={r.label} onPointerEnter={()=>setReactionHighlight(r.value)} onClick={()=>choosePostReaction(post.id,r.value)}>{r.emoji}</button>)}</div>}</div><button onClick={()=>openComments(post)}>💬 {language === 'bn' ? 'মন্তব্য' : 'Comment'}</button><button onClick={()=>{navigator.clipboard?.writeText(window.location.origin+'/#post-'+post.id);setMessage(language==='bn'?'পোস্টের লিংক কপি হয়েছে।':'Post link copied.');}}>↗ {language === 'bn' ? 'শেয়ার' : 'Share'}</button></div>
+                    <div className="post-actions"><div className="reaction-control" onPointerDown={e=>startReactionPress(e,post.id)} onPointerMove={reactionPointerMove} onPointerUp={()=>finishReactionPress(post.id)} onPointerCancel={cancelReactionPress}><button className={post.myReaction?'reacted':''} aria-pressed={Boolean(post.myReaction)} onContextMenu={e=>e.preventDefault()} onClick={()=>{if(suppressReactionClick.current){suppressReactionClick.current=false;return;}if(post.myReaction){choosePostReaction(post.id,null);return;}choosePostReaction(post.id,'tea');}}>{reactionChoices.find(r=>r.value===post.myReaction)?.emoji||'☕'} {reactionChoices.find(r=>r.value===post.myReaction)?.label|| (language==='bn'?'চা':'Tea')}</button>{reactionMenu===post.id && <div className="reaction-picker" ref={reactionPickerRef}>{reactionChoices.map(r=><button data-reaction={r.value} className={reactionHighlight===r.value?'highlighted':''} key={r.value} title={r.label} aria-label={r.label} onPointerEnter={()=>setReactionHighlight(r.value)} onClick={()=>choosePostReaction(post.id,r.value)}>{r.emoji}</button>)}</div>}</div><button onClick={()=>openComments(post)}>💬 {language === 'bn' ? 'মন্তব্য' : 'Comment'}</button><button onClick={()=>{navigator.clipboard?.writeText(window.location.origin+'/#post-'+post.id);setMessage(language==='bn'?'পোস্টের লিংক কপি হয়েছে।':'Post link copied.');}}>↗ {language === 'bn' ? 'শেয়ার' : 'Share'}</button></div>
                   </article>)}
                 </section>
                  </>}
