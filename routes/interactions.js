@@ -4,7 +4,7 @@ import { getDatabasePool } from '../db.js';
 
 const router = Router();
 const hash = value => createHash('sha256').update(value).digest('hex');
-const allowedReactions = new Set(['like','love','haha','wow','sad','angry']);
+const allowedReactions = new Set(['tea','love','haha','wow','sad','angry']);
 
 async function currentUser(req) {
   const raw = req.cookies?.chaksbook_session;
