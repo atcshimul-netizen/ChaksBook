@@ -33,6 +33,33 @@ router.get('/',async(req,res)=>{
   return res.json({notifications:rows.map(n=>({...n,is_read:Boolean(n.is_read)})),unreadCount:Number(counts.unread)});
 });
 
+router.get('/:id/rejection-details', async (req, res) => {
+  const user = await getUser(req);
+  if (!user) return res.status(401).json({ error: 'লগইন করুন।' });
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id) || id < 1) {
+    return res.status(400).json({ error: 'নোটিফিকেশনটি সঠিক নয়।' });
+  }
+  const [notifications] = await getDatabasePool().execute(
+    "SELECT id, entity_id FROM notifications WHERE id = ? AND recipient_id = ? AND type = 'post_rejected' AND entity_type = 'post' LIMIT 1",
+    [id, user.id]
+  );
+  if (!notifications.length) return res.status(404).json({ error: 'প্রত্যাখ্যানের বিস্তারিত পাওয়া যায়নি।' });
+  const [actions] = await getDatabasePool().execute(
+    "SELECT details FROM moderation_actions WHERE target_type = 'post' AND target_id = ? AND action_type = 'post_rejected' ORDER BY id DESC LIMIT 1",
+    [notifications[0].entity_id]
+  );
+  if (!actions.length) return res.status(404).json({ error: 'প্রত্যাখ্যানের বিস্তারিত পাওয়া যায়নি।' });
+  let details = actions[0].details;
+  if (typeof details === 'string') {
+    try { details = JSON.parse(details); } catch { details = {}; }
+  }
+  return res.json({
+    rules: Array.isArray(details?.rules) ? details.rules : [],
+    feedback: typeof details?.feedback === 'string' ? details.feedback : ''
+  });
+});
+
 router.patch('/read-all',async(req,res)=>{
   const user=await getUser(req);
   if(!user) return res.status(401).json({error:'লগইন করুন।'});

@@ -79,38 +79,165 @@ router.get('/posts/pending', async (_req, res) => {
   });
 });
 
+router.get('/group-rules/manage', async (req, res) => {
+  if (req.staff.role !== 'admin') return res.status(403).json({ error: 'শুধু অ্যাডমিন গ্রুপের নিয়ম পরিচালনা করতে পারবেন।' });
+  const [rules] = await getDatabasePool().query(
+    'SELECT id, title, description, sort_order, is_active, created_at, updated_at FROM group_rules ORDER BY sort_order ASC, id ASC'
+  );
+  return res.json({ rules });
+});
+
+router.post('/group-rules', async (req, res) => {
+  if (req.staff.role !== 'admin') return res.status(403).json({ error: 'শুধু অ্যাডমিন গ্রুপের নিয়ম পরিচালনা করতে পারবেন।' });
+  const title = String(req.body?.title || '').trim();
+  const description = String(req.body?.description || '').trim().slice(0, 2000);
+  const sortOrder = Number(req.body?.sortOrder ?? 0);
+  if (!title || title.length > 160 || !Number.isInteger(sortOrder) || sortOrder < 0 || sortOrder > 65535) {
+    return res.status(400).json({ error: 'নিয়মের শিরোনাম এবং সঠিক ক্রম উল্লেখ করুন।' });
+  }
+  const connection = await getDatabasePool().getConnection();
+  try {
+    await connection.beginTransaction();
+    const [result] = await connection.execute(
+      'INSERT INTO group_rules (title, description, sort_order, is_active) VALUES (?, ?, ?, 1)',
+      [title, description || null, sortOrder]
+    );
+    await connection.execute(
+      "INSERT INTO moderation_actions (actor_id, action_type, target_type, target_id, details) VALUES (?, 'group_rule_created', 'group_rule', ?, ?)",
+      [req.staff.id, result.insertId, JSON.stringify({ title, description: description || null, sortOrder })]
+    );
+    await connection.commit();
+    return res.status(201).json({ message: 'গ্রুপের নিয়ম যোগ করা হয়েছে।', id: result.insertId });
+  } catch (error) { await connection.rollback(); throw error; }
+  finally { connection.release(); }
+});
+
+router.patch('/group-rules/:id', async (req, res) => {
+  if (req.staff.role !== 'admin') return res.status(403).json({ error: 'শুধু অ্যাডমিন গ্রুপের নিয়ম পরিচালনা করতে পারবেন।' });
+  const id = Number(req.params.id);
+  const title = String(req.body?.title || '').trim();
+  const description = String(req.body?.description || '').trim().slice(0, 2000);
+  const sortOrder = Number(req.body?.sortOrder ?? 0);
+  const isActive = req.body?.isActive === undefined ? 1 : (req.body.isActive ? 1 : 0);
+  if (!Number.isSafeInteger(id) || id < 1 || !title || title.length > 160 || !Number.isInteger(sortOrder) || sortOrder < 0 || sortOrder > 65535) {
+    return res.status(400).json({ error: 'নিয়মের তথ্য সঠিক নয়।' });
+  }
+  const connection = await getDatabasePool().getConnection();
+  try {
+    await connection.beginTransaction();
+    const [rows] = await connection.execute('SELECT id FROM group_rules WHERE id = ? LIMIT 1 FOR UPDATE', [id]);
+    if (!rows.length) { await connection.rollback(); return res.status(404).json({ error: 'নিয়মটি পাওয়া যায়নি।' }); }
+    await connection.execute(
+      'UPDATE group_rules SET title = ?, description = ?, sort_order = ?, is_active = ? WHERE id = ?',
+      [title, description || null, sortOrder, isActive, id]
+    );
+    await connection.execute(
+      "INSERT INTO moderation_actions (actor_id, action_type, target_type, target_id, details) VALUES (?, 'group_rule_updated', 'group_rule', ?, ?)",
+      [req.staff.id, id, JSON.stringify({ title, description: description || null, sortOrder, isActive: Boolean(isActive) })]
+    );
+    await connection.commit();
+    return res.json({ message: 'গ্রুপের নিয়ম আপডেট করা হয়েছে।' });
+  } catch (error) { await connection.rollback(); throw error; }
+  finally { connection.release(); }
+});
+
+router.get('/group-rules', async (_req, res) => {
+  const [rules] = await getDatabasePool().query(
+    'SELECT id, title, description FROM group_rules WHERE is_active = 1 ORDER BY sort_order ASC, id ASC'
+  );
+  return res.json({ rules });
+});
+
 router.post('/posts/:id/decision', async (req, res) => {
   const postId = Number(req.params.id);
   const decision = req.body?.decision;
   const feedback = String(req.body?.feedback || '').trim().slice(0, 1000);
-  const allowedReasons = new Set(['spam','irrelevant','misinformation','harassment','hate','privacy','copyright','low_quality','rules','other']);
-  const rawReasons = Array.isArray(req.body?.reasons) ? req.body.reasons : [];
-  const reasons = [...new Set(rawReasons.map(value => String(value)).filter(value => allowedReasons.has(value)))].slice(0, 10);
-  if (!Number.isSafeInteger(postId) || postId < 1 || !['approve', 'reject'].includes(decision)) return res.status(400).json({ error: 'অনুরোধটি সঠিক নয়।' });
-  if (decision === 'reject' && (!reasons.length || (reasons.includes('other') && !feedback))) return res.status(400).json({ error: 'প্রত্যাখ্যানের কারণ নির্বাচন করুন এবং প্রয়োজন হলে বিস্তারিত লিখুন।' });
+  const rawRuleIds = Array.isArray(req.body?.ruleIds) ? req.body.ruleIds : [];
+  const ruleIds = [...new Set(rawRuleIds.map(Number).filter(id => Number.isSafeInteger(id) && id > 0))].slice(0, 20);
+  if (!Number.isSafeInteger(postId) || postId < 1 || !['approve', 'reject'].includes(decision)) {
+    return res.status(400).json({ error: 'অনুরোধটি সঠিক নয়।' });
+  }
+  if (rawRuleIds.length !== ruleIds.length) {
+    return res.status(400).json({ error: 'নির্বাচিত গ্রুপের নিয়ম সঠিক নয়।' });
+  }
+
   const connection = await getDatabasePool().getConnection();
   try {
     await connection.beginTransaction();
-    const [rows] = await connection.execute("SELECT id, author_id FROM posts WHERE id = ? AND status = 'pending' AND deleted_at IS NULL FOR UPDATE", [postId]);
-    if (!rows.length) { await connection.rollback(); return res.status(404).json({ error: 'অপেক্ষমাণ পোস্টটি পাওয়া যায়নি।' }); }
+    if (decision === 'reject') {
+      const [[activeRuleCount]] = await connection.query('SELECT COUNT(*) AS total FROM group_rules WHERE is_active = 1');
+      if (Number(activeRuleCount.total) > 0 && !ruleIds.length) {
+        await connection.rollback();
+        return res.status(400).json({ error: 'প্রযোজ্য গ্রুপের নিয়ম নির্বাচন করুন।' });
+      }
+      if (Number(activeRuleCount.total) === 0 && !feedback) {
+        await connection.rollback();
+        return res.status(400).json({ error: 'গ্রুপের কোনো সক্রিয় নিয়ম নেই। প্রত্যাখ্যানের কারণ লিখুন।' });
+      }
+    }
+    const [rows] = await connection.execute(
+      "SELECT id, author_id FROM posts WHERE id = ? AND status = 'pending' AND deleted_at IS NULL FOR UPDATE",
+      [postId]
+    );
+    if (!rows.length) {
+      await connection.rollback();
+      return res.status(404).json({ error: 'অপেক্ষমাণ পোস্টটি পাওয়া যায়নি।' });
+    }
     const post = rows[0];
+    let citedRules = [];
+    if (decision === 'reject' && ruleIds.length) {
+      const placeholders = ruleIds.map(() => '?').join(',');
+      const [foundRules] = await connection.execute(
+        `SELECT id, title, description FROM group_rules
+         WHERE is_active = 1 AND id IN (${placeholders})
+         ORDER BY sort_order ASC, id ASC`,
+        ruleIds
+      );
+      if (foundRules.length !== ruleIds.length) {
+        await connection.rollback();
+        return res.status(400).json({ error: 'এক বা একাধিক নির্বাচিত গ্রুপের নিয়ম আর সক্রিয় নেই। আবার চেষ্টা করুন।' });
+      }
+      citedRules = foundRules;
+    }
+
     const nextStatus = decision === 'approve' ? 'published' : 'rejected';
-    await connection.execute('UPDATE posts SET status = ?, published_at = ? WHERE id = ?', [nextStatus, decision === 'approve' ? new Date() : null, postId]);
-    await connection.execute('INSERT INTO moderation_actions (actor_id, action_type, target_type, target_id, details) VALUES (?, ?, \'post\', ?, ?)', [req.staff.id, decision === 'approve' ? 'post_approved' : 'post_rejected', postId, JSON.stringify({ reasons: decision === 'reject' ? reasons : [], feedback: feedback || null })]);
-    const reasonLabels = { spam:'স্প্যাম', irrelevant:'গ্রুপের আলোচনার সঙ্গে সম্পর্কিত নয়', misinformation:'ভুল বা বিভ্রান্তিকর তথ্য', harassment:'হয়রানি', hate:'বিদ্বেষমূলক বক্তব্য', privacy:'ব্যক্তিগত তথ্য বা গোপনীয়তা লঙ্ঘন', copyright:'কপিরাইট লঙ্ঘন', low_quality:'অপর্যাপ্ত বা অস্পষ্ট কনটেন্ট', rules:'গ্রুপের নিয়ম ভঙ্গ', other:'অন্যান্য' };
-    const reasonText = reasons.map(reason => reasonLabels[reason]).join('، ');
-    const notification = decision === 'approve' ? 'আপনার পোস্টটি অনুমোদিত হয়েছে।' : 'আপনার পোস্টটি প্রত্যাখ্যান করা হয়েছে। কারণ: ' + reasonText + (feedback ? '। বিস্তারিত: ' + feedback : '');
-    await connection.execute('INSERT INTO notifications (recipient_id, actor_id, type, entity_type, entity_id, message) VALUES (?, ?, ?, \'post\', ?, ?)', [post.author_id, req.staff.id, decision === 'approve' ? 'post_approved' : 'post_rejected', postId, notification]);
+    await connection.execute(
+      'UPDATE posts SET status = ?, published_at = ? WHERE id = ?',
+      [nextStatus, decision === 'approve' ? new Date() : null, postId]
+    );
+    const rejectionDetails = {
+      rules: decision === 'reject' ? citedRules.map(rule => ({
+        id: Number(rule.id), title: rule.title, description: rule.description || null
+      })) : [],
+      feedback: decision === 'reject' ? feedback || null : null
+    };
+    await connection.execute(
+      'INSERT INTO moderation_actions (actor_id, action_type, target_type, target_id, details) VALUES (?, ?, \'post\', ?, ?)',
+      [req.staff.id, decision === 'approve' ? 'post_approved' : 'post_rejected', postId, JSON.stringify(rejectionDetails)]
+    );
+    const notification = decision === 'approve'
+      ? 'আপনার পোস্টটি অনুমোদিত হয়েছে।'
+      : 'আপনার পোস্টটি প্রত্যাখ্যান করা হয়েছে। বিস্তারিত দেখতে এই নোটিফিকেশনে ক্লিক করুন।';
+    await connection.execute(
+      'INSERT INTO notifications (recipient_id, actor_id, type, entity_type, entity_id, message) VALUES (?, ?, ?, \'post\', ?, ?)',
+      [post.author_id, req.staff.id, decision === 'approve' ? 'post_approved' : 'post_rejected', postId, notification]
+    );
     if (decision === 'approve') {
       await connection.execute(
         "INSERT INTO notifications (recipient_id,actor_id,type,entity_type,entity_id,message) SELECT pm.mentioned_user_id,?, 'tag','post',?,'আপনাকে একটি পোস্টে উল্লেখ করা হয়েছে।' FROM post_mentions pm JOIN users u ON u.id=pm.mentioned_user_id WHERE pm.post_id=? AND pm.mentioned_user_id<>? AND u.account_status='active' AND u.deleted_at IS NULL",
-        [post.author_id,postId,postId,post.author_id]
+        [post.author_id, postId, postId, post.author_id]
       );
     }
     await connection.commit();
-    return res.json({ message: decision === 'approve' ? 'পোস্টটি প্রকাশ করা হয়েছে।' : 'পোস্টটি প্রত্যাখ্যান করা হয়েছে।' });
-  } catch (error) { await connection.rollback(); throw error; }
-  finally { connection.release(); }
+    return res.json({
+      message: decision === 'approve' ? 'পোস্টটি প্রকাশ করা হয়েছে।' : 'পোস্টটি প্রত্যাখ্যান করা হয়েছে।'
+    });
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
 });
 router.get('/membership-requests', async (_req, res) => {
   const [rows] = await getDatabasePool().query(
