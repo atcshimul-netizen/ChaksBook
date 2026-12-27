@@ -1033,4 +1033,17 @@ body { background:#f0f2f5; color:#1c1e21; }
     object-position: center;
     background: #f0f2f5;
   }
-}
+}\n
+.post-header-row { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; }
+.post-menu-wrap { position:relative; flex:0 0 auto; margin:-5px -7px 0 0; }
+.post-menu-button { display:grid; place-items:center; width:36px; height:36px; border:0; border-radius:50%; background:transparent; color:#68766c; cursor:pointer; }
+.post-menu-button:hover,.post-menu-button[aria-expanded="true"] { background:#f0f3f1; }
+.post-menu-dropdown { position:absolute; z-index:20; top:38px; right:0; min-width:155px; padding:5px; border:1px solid #e1e7e2; border-radius:9px; background:#fff; box-shadow:0 5px 20px #17251d20; }
+.post-menu-dropdown button { display:block; width:100%; padding:9px 11px; border:0; border-radius:6px; background:#fff; color:#29392f; text-align:left; font:500 13px 'Hind Siliguri',sans-serif; cursor:pointer; }
+.post-menu-dropdown button:hover { background:#f3f6f3; }
+.post-menu-dropdown .post-menu-delete { color:#c0392b; }
+.post-edit-box { padding:12px 0; }
+.post-edit-box textarea { width:100%; min-height:100px; padding:10px; border:1px solid #dce5de; border-radius:8px; resize:vertical; font:14px/1.6 'Hind Siliguri',sans-serif; }
+.post-edit-box>div { display:flex; justify-content:flex-end; gap:8px; margin-top:8px; }
+.post-edit-box button { padding:7px 12px; border:1px solid #dce5de; border-radius:7px; background:#fff; color:#506055; cursor:pointer; }
+.post-edit-box .post-edit-save { border-color:#16834a; background:#16834a; color:#fff; }
