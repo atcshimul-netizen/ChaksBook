@@ -6,6 +6,16 @@ import path from 'node:path';
 import { groupUploadsDir as uploadDir } from '../storage.js';
 import { getDatabasePool } from '../db.js';
 
+import { readFile, unlink } from 'node:fs/promises';
+
+function hasValidImageSignature(buffer, mimeType) {
+  if (!buffer || buffer.length < 12) return false;
+  if (mimeType === 'image/jpeg') return buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+  if (mimeType === 'image/png') return buffer.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+  if (mimeType === 'image/webp') return buffer.toString('ascii', 0, 4) === 'RIFF' && buffer.toString('ascii', 8, 12) === 'WEBP';
+  return false;
+}
+
 const router = Router();
 const hash = value => createHash('sha256').update(value).digest('hex');
 const allowed = new Set(['image/jpeg','image/png','image/webp']);
@@ -59,6 +69,17 @@ router.post('/upload',requireAdmin,(req,res)=>{
   upload.single('photo')(req,res,async error=>{
     if(error) return res.status(400).json({error:error.message||'Image upload failed.'});
     if(!req.file) return res.status(400).json({error:'Choose an image first.'});
+    try {
+      const image = await readFile(req.file.path);
+      if (!hasValidImageSignature(image, req.file.mimetype)) {
+        await unlink(req.file.path);
+        return res.status(400).json({error:'The uploaded file is not a valid JPEG, PNG or WebP image.'});
+      }
+    } catch (validationError) {
+      try { await unlink(req.file.path); } catch {}
+      console.error('Group image validation failed:', validationError);
+      return res.status(400).json({error:'The image could not be validated. Please try another file.'});
+    }
     return res.status(201).json({url:'/uploads/group/'+req.file.filename});
   });
 });
