@@ -79,6 +79,68 @@ router.get('/posts/pending', async (_req, res) => {
   });
 });
 
+router.get('/group-rules/manage', async (req, res) => {
+  if (req.staff.role !== 'admin') return res.status(403).json({ error: 'শুধু অ্যাডমিন গ্রুপের নিয়ম পরিচালনা করতে পারবেন।' });
+  const [rules] = await getDatabasePool().query(
+    'SELECT id, title, description, sort_order, is_active, created_at, updated_at FROM group_rules ORDER BY sort_order ASC, id ASC'
+  );
+  return res.json({ rules });
+});
+
+router.post('/group-rules', async (req, res) => {
+  if (req.staff.role !== 'admin') return res.status(403).json({ error: 'শুধু অ্যাডমিন গ্রুপের নিয়ম পরিচালনা করতে পারবেন।' });
+  const title = String(req.body?.title || '').trim();
+  const description = String(req.body?.description || '').trim().slice(0, 2000);
+  const sortOrder = Number(req.body?.sortOrder ?? 0);
+  if (!title || title.length > 160 || !Number.isInteger(sortOrder) || sortOrder < 0 || sortOrder > 65535) {
+    return res.status(400).json({ error: 'নিয়মের শিরোনাম এবং সঠিক ক্রম উল্লেখ করুন।' });
+  }
+  const connection = await getDatabasePool().getConnection();
+  try {
+    await connection.beginTransaction();
+    const [result] = await connection.execute(
+      'INSERT INTO group_rules (title, description, sort_order, is_active) VALUES (?, ?, ?, 1)',
+      [title, description || null, sortOrder]
+    );
+    await connection.execute(
+      "INSERT INTO moderation_actions (actor_id, action_type, target_type, target_id, details) VALUES (?, 'group_rule_created', 'group_rule', ?, ?)",
+      [req.staff.id, result.insertId, JSON.stringify({ title, description: description || null, sortOrder })]
+    );
+    await connection.commit();
+    return res.status(201).json({ message: 'গ্রুপের নিয়ম যোগ করা হয়েছে।', id: result.insertId });
+  } catch (error) { await connection.rollback(); throw error; }
+  finally { connection.release(); }
+});
+
+router.patch('/group-rules/:id', async (req, res) => {
+  if (req.staff.role !== 'admin') return res.status(403).json({ error: 'শুধু অ্যাডমিন গ্রুপের নিয়ম পরিচালনা করতে পারবেন।' });
+  const id = Number(req.params.id);
+  const title = String(req.body?.title || '').trim();
+  const description = String(req.body?.description || '').trim().slice(0, 2000);
+  const sortOrder = Number(req.body?.sortOrder ?? 0);
+  const isActive = req.body?.isActive === undefined ? 1 : (req.body.isActive ? 1 : 0);
+  if (!Number.isSafeInteger(id) || id < 1 || !title || title.length > 160 || !Number.isInteger(sortOrder) || sortOrder < 0 || sortOrder > 65535) {
+    return res.status(400).json({ error: 'নিয়মের তথ্য সঠিক নয়।' });
+  }
+  const connection = await getDatabasePool().getConnection();
+  try {
+    await connection.beginTransaction();
+    const [rows] = await connection.execute('SELECT id FROM group_rules WHERE id = ? LIMIT 1 FOR UPDATE', [id]);
+    if (!rows.length) { await connection.rollback(); return res.status(404).json({ error: 'নিয়মটি পাওয়া যায়নি।' }); }
+    await connection.execute(
+      'UPDATE group_rules SET title = ?, description = ?, sort_order = ?, is_active = ? WHERE id = ?',
+      [title, description || null, sortOrder, isActive, id]
+    );
+    await connection.execute(
+      "INSERT INTO moderation_actions (actor_id, action_type, target_type, target_id, details) VALUES (?, 'group_rule_updated', 'group_rule', ?, ?)",
+      [req.staff.id, id, JSON.stringify({ title, description: description || null, sortOrder, isActive: Boolean(isActive) })]
+    );
+    await connection.commit();
+    return res.json({ message: 'গ্রুপের নিয়ম আপডেট করা হয়েছে।' });
+  } catch (error) { await connection.rollback(); throw error; }
+  finally { connection.release(); }
+});
+
 router.get('/group-rules', async (_req, res) => {
   const [rules] = await getDatabasePool().query(
     'SELECT id, title, description FROM group_rules WHERE is_active = 1 ORDER BY sort_order ASC, id ASC'
