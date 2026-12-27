@@ -575,14 +575,19 @@ const verificationToken = new URLSearchParams(window.location.search).get('token
     if(reactionHoldTimer.current!==null){window.clearTimeout(reactionHoldTimer.current);reactionHoldTimer.current=null;}
     if(reactionLongPressActivated.current){
       const tray = reactionPickerRef.current?.getBoundingClientRect();
-      // On touch, release may be above/below the emoji row, but must stay within its horizontal span.
-      const releasedOnEmoji = Boolean(tray && event.clientX >= tray.left && event.clientX <= tray.right && (event.pointerType === 'touch' || (() => {
-        const buttons = Array.from(reactionPickerRef.current?.querySelectorAll<HTMLButtonElement>('button[data-reaction]') || []);
-        return buttons.some(button => {
-          const rect = button.getBoundingClientRect();
-          return event.clientX >= rect.left && event.clientX <= rect.right && event.clientY >= rect.top && event.clientY <= rect.bottom;
-        });
-      })());
+      // Touch release may be above/below the emoji row; desktop release must be on an emoji.
+      let releasedOnEmoji = false;
+      if (tray && event.clientX >= tray.left && event.clientX <= tray.right) {
+        if (event.pointerType === 'touch') {
+          releasedOnEmoji = true;
+        } else {
+          const buttons = Array.from(reactionPickerRef.current?.querySelectorAll<HTMLButtonElement>('button[data-reaction]') || []);
+          releasedOnEmoji = buttons.some(button => {
+            const rect = button.getBoundingClientRect();
+            return event.clientX >= rect.left && event.clientX <= rect.right && event.clientY >= rect.top && event.clientY <= rect.bottom;
+          });
+        }
+      }
       const selected=reactionHighlightRef.current;
       reactionLongPressActivated.current=false;
       suppressReactionClick.current=true;
