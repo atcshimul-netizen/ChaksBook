@@ -1117,3 +1117,92 @@ body { background:#f0f2f5; color:#1c1e21; }
   .group-rule-row .request-actions { width:100%; }
   .group-rule-row .request-actions button { flex:1; }
 }
+
+
+/* Improved rejection workflow: clear selection state and thumb-friendly mobile actions */
+.moderation-reject-modal { width:min(620px,100%); }
+.moderation-reject-modal > p { margin:12px 0; }
+.moderation-selection-summary {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:5px 12px;
+  margin:14px 0 8px;
+  color:#34473a;
+  font-size:12px;
+}
+.moderation-selection-summary strong { color:#176d40; font-weight:700; }
+.moderation-selection-summary span { color:#718076; }
+.moderation-reason-list label { transition:border-color .15s ease,background .15s ease; }
+.moderation-reason-list label.selected {
+  border-color:#16834a;
+  background:#f0f8f2;
+}
+.moderation-reason-list label:focus-within {
+  outline:2px solid #16834a;
+  outline-offset:2px;
+}
+.moderation-feedback-label textarea {
+  box-sizing:border-box;
+  display:block;
+  min-height:104px;
+  font:inherit;
+  line-height:1.55;
+}
+.moderation-character-count {
+  justify-self:end;
+  color:#829087;
+  font-size:11px;
+  font-weight:400;
+}
+.moderation-dialog-actions {
+  position:sticky;
+  bottom:-20px;
+  z-index:2;
+  padding:12px 0 2px;
+  background:#fff;
+}
+@media(max-width:600px) {
+  .group-photo-modal-backdrop:has(.moderation-reject-modal) {
+    align-items:flex-end;
+    padding:0;
+  }
+  .moderation-reject-modal {
+    width:100%;
+    max-height:90dvh;
+    max-height:90vh;
+    padding:18px 16px calc(14px + env(safe-area-inset-bottom));
+    border-radius:18px 18px 0 0;
+    overflow-y:auto;
+    overscroll-behavior:contain;
+  }
+  .moderation-reject-modal header {
+    position:sticky;
+    top:-18px;
+    z-index:3;
+    padding:4px 0 10px;
+    background:#fff;
+  }
+  .moderation-reject-modal header h3 { font-size:18px; }
+  .moderation-reason-list { margin:10px 0 16px; }
+  .moderation-reason-list label {
+    min-height:48px;
+    padding:12px;
+    align-items:center;
+  }
+  .moderation-reason-list input {
+    width:22px;
+    height:22px;
+    flex-basis:22px;
+  }
+  .moderation-dialog-actions {
+    bottom:-14px;
+    margin-top:12px;
+    padding:12px 0 calc(4px + env(safe-area-inset-bottom));
+  }
+  .moderation-dialog-actions button {
+    min-height:46px;
+    font-size:14px;
+  }
+}
