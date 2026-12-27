@@ -169,4 +169,44 @@ router.post('/comments/:commentId/reaction', async (req,res) => {
   return res.json({reaction:mine?.reaction||null,reactionCount:Number(count.total)});
 });
 
-export default router;
+
+const reportReasons=new Set(['spam','harassment','hate','misinformation','inappropriate','other']);
+async function submitReport(req,res,targetType,targetId){
+  const user=await currentUser(req);
+  if(!user)return res.status(401).json({error:'রিপোর্ট করতে লগইন করুন।'});
+  const reason=String(req.body?.reason||'').trim();
+  const details=String(req.body?.details||'').trim().slice(0,1000);
+  if(!reportReasons.has(reason))return res.status(400).json({error:'রিপোর্টের কারণ নির্বাচন করুন।'});
+  const pool=getDatabasePool();
+  const table=targetType==='post'?'posts':'comments';
+  const status=targetType==='post'?"status='published' AND deleted_at IS NULL":"status='published'";
+  const [targets]=await pool.execute(`SELECT id FROM ${table} WHERE id=? AND ${status} LIMIT 1`,[targetId]);
+  if(!targets.length)return res.status(404).json({error:'যে বিষয়টি রিপোর্ট করছেন সেটি পাওয়া যায়নি।'});
+  const [existing]=await pool.execute("SELECT id FROM reports WHERE reporter_id=? AND target_type=? AND target_id=? AND status='pending' LIMIT 1",[user.id,targetType,targetId]);
+  if(existing.length)return res.status(409).json({error:'আপনি ইতিমধ্যে এই বিষয়টি রিপোর্ট করেছেন।'});
+  const [result]=await pool.execute('INSERT INTO reports (reporter_id,target_type,target_id,reason,details) VALUES (?,?,?,?,?)',[user.id,targetType,targetId,reason,details||null]);
+  await pool.execute("INSERT INTO notifications (recipient_id,actor_id,type,entity_type,entity_id,message) SELECT id,?,'report','report',?,'নতুন একটি রিপোর্ট পর্যালোচনার অপেক্ষায় রয়েছে।' FROM users WHERE role IN ('admin','moderator') AND account_status='active' AND deleted_at IS NULL",[user.id,result.insertId]);
+  return res.status(201).json({message:'রিপোর্টটি জমা হয়েছে।'});
+}
+router.post('/posts/:postId/report',(req,res)=>submitReport(req,res,'post',Number(req.params.postId)));
+router.post('/comments/:commentId/report',(req,res)=>submitReport(req,res,'comment',Number(req.params.commentId)));
+router.post('/posts/:postId/save',async(req,res)=>{
+  const user=await currentUser(req);if(!user)return res.status(401).json({error:'পোস্ট সংরক্ষণ করতে লগইন করুন।'});
+  const postId=Number(req.params.postId);if(!Number.isSafeInteger(postId)||postId<1)return res.status(400).json({error:'পোস্টটি সঠিক নয়।'});
+  const pool=getDatabasePool(),[posts]=await pool.execute("SELECT id FROM posts WHERE id=? AND status='published' AND deleted_at IS NULL",[postId]);
+  if(!posts.length)return res.status(404).json({error:'পোস্টটি পাওয়া যায়নি।'});
+  if(req.body?.saved===false)await pool.execute('DELETE FROM saved_posts WHERE user_id=? AND post_id=?',[user.id,postId]);
+  else await pool.execute('INSERT IGNORE INTO saved_posts (user_id,post_id) VALUES (?,?)',[user.id,postId]);
+  const [[saved]]=await pool.execute('SELECT COUNT(*) AS total FROM saved_posts WHERE user_id=? AND post_id=?',[user.id,postId]);
+  return res.json({saved:Boolean(saved.total)});
+});
+router.post('/posts/:postId/notifications',async(req,res)=>{
+  const user=await currentUser(req);if(!user)return res.status(401).json({error:'লগইন করুন।'});
+  const postId=Number(req.params.postId);if(!Number.isSafeInteger(postId)||postId<1)return res.status(400).json({error:'পোস্টটি সঠিক নয়।'});
+  const pool=getDatabasePool(),[posts]=await pool.execute("SELECT id FROM posts WHERE id=? AND status='published' AND deleted_at IS NULL",[postId]);
+  if(!posts.length)return res.status(404).json({error:'পোস্টটি পাওয়া যায়নি।'});
+  const enabled=req.body?.enabled!==false;
+  await pool.execute('INSERT INTO post_notification_preferences (user_id,post_id,enabled) VALUES (?,?,?) ON DUPLICATE KEY UPDATE enabled=VALUES(enabled)',[user.id,postId,enabled?1:0]);
+  return res.json({enabled});
+});
+\nexport default router;
