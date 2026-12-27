@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useRef, useState } from 'react';
+import { FormEvent, PointerEvent, useEffect, useRef, useState } from 'react';
 import { Coffee, Users, ShieldCheck, Mail, LockKeyhole, UserRound, CheckCircle2, Bell, Camera, X } from 'lucide-react';
 
 type AdminOverview = { counts: { pendingPosts: number; pendingMemberships: number; unresolvedReports: number }; recentActivity: Array<{ id: number; action_type: string; target_type: string; target_id: number; created_at: string; actor_name: string | null }> };
@@ -157,7 +157,7 @@ export default function App() {
     membership_approved:{en:'Your membership has been approved.',bn:'আপনার সদস্যপদ অনুমোদিত হয়েছে।'},
     membership_rejected:{en:'Your membership request was declined.',bn:'আপনার সদস্যপদের আবেদন গ্রহণ করা হয়নি।'},
     report:{en:'There is an update on a report.',bn:'একটি রিপোর্টের বিষয়ে আপডেট রয়েছে।'},
-    system:{en:'You have a new notification.',bn:'আপনার জন্য নতুন নোটিফিকেশন রয়েছে。'}
+    system:{en:'You have a new notification.',bn:'আপনার জন্য নতুন নোটিফিকেশন রয়েছে।'}
   };
   const item=messages[n.type]||{en:'You have a new notification.',bn:'আপনার জন্য নতুন নোটিফিকেশন রয়েছে।'};
   return language==='bn'?item.bn:item.en;
@@ -527,7 +527,7 @@ const verificationToken = new URLSearchParams(window.location.search).get('token
   }, [mode, feedSort]);
 
   const reactionChoices = [{value:'tea',label:'Tea',emoji:'☕'},{value:'love',label:'Love',emoji:'❤️'},{value:'haha',label:'Haha',emoji:'😂'},{value:'wow',label:'Wow',emoji:'😮'},{value:'sad',label:'Sad',emoji:'😢'},{value:'angry',label:'Angry',emoji:'😡'}];
-  function reactionPointerMove(event: React.PointerEvent<HTMLButtonElement>) {
+  function reactionPointerMove(event: PointerEvent<HTMLButtonElement>) {
     if (!reactionLongPressActivated.current || !reactionPickerRef.current) return;
     const bounds=reactionPickerRef.current.getBoundingClientRect();
     const x=Math.max(0,Math.min(bounds.width-1,event.clientX-bounds.left));
