@@ -1021,3 +1021,16 @@ body { background:#f0f2f5; color:#1c1e21; }
 .post-photo-preview-item>button { position:absolute; top:5px; right:5px; display:grid; place-items:center; width:25px; height:25px; padding:0; border:0; border-radius:50%; background:#17251dcc; color:#fff; font:20px/1 Arial,sans-serif; cursor:pointer; }
 .post-photo-preview-item small { display:block; overflow:hidden; padding:5px 7px; color:#647168; font:10px Arial,sans-serif; text-overflow:ellipsis; white-space:nowrap; }
 @media(max-width:600px) { .post-photo-preview { grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; } .post-photo-add { min-height:40px; } }
+
+/* Keep desktop post photos fully visible without pushing the reaction bar
+   below the first screen. Mobile keeps its existing full-width layout. */
+@media (min-width: 761px) {
+  .post-photos:not(.multi) img {
+    width: 100%;
+    height: auto;
+    max-height: 58vh;
+    object-fit: contain;
+    object-position: center;
+    background: #f0f2f5;
+  }
+}
