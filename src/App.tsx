@@ -129,7 +129,11 @@ export default function App() {
   const [feedBusy, setFeedBusy] = useState(false);
   const [composerOpen, setComposerOpen] = useState(false);
   const [postDraft, setPostDraft] = useState('');
-  const [postPhotos, setPostPhotos] = useState<File[]>([]);\n  const [postMenuOpen,setPostMenuOpen]=useState<number|null>(null);\n  const [editingPost,setEditingPost]=useState<number|null>(null);\n  const [editingPostBody,setEditingPostBody]=useState('');\n  const [postActionBusy,setPostActionBusy]=useState(false);
+  const [postPhotos, setPostPhotos] = useState<File[]>([]);
+  const [postMenuOpen,setPostMenuOpen]=useState<number|null>(null);
+  const [editingPost,setEditingPost]=useState<number|null>(null);
+  const [editingPostBody,setEditingPostBody]=useState('');
+  const [postActionBusy,setPostActionBusy]=useState(false);
   const postPhotoInput = useRef<HTMLInputElement|null>(null);
   const [commentPost, setCommentPost] = useState<FeedPost | null>(null);
   const [comments, setComments] = useState<CommentItem[]>([]);
