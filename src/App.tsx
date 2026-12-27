@@ -5,7 +5,8 @@ type AdminOverview = { counts: { pendingPosts: number; pendingMemberships: numbe
 type ActivityEntry = { id: number; action_type: string; target_type: string; target_id: number; created_at: string; actor_name: string | null };
 type FeedPost = { id:number; body:string|null; isPinned:boolean; isFeatured:boolean; isAnnouncement:boolean; commentsLocked:boolean; publishedAt:string|null; isSaved?:boolean; notificationsEnabled?:boolean; author:{id:number;username:string;name:string;avatarUrl:string|null}; commentCount:number; reactionCount:number; myReaction:string|null; photos:string[] };
 type CommentItem = { id:number; parentId:number|null; body:string; createdAt:string; edited:boolean; deleted:boolean; author:{id:number;username:string;name:string;avatarUrl:string|null}; reactionCount:number; myReaction:string|null };
-type PendingPost = { id:number; body:string; created_at:string; author_name:string };\ntype ReportEntry = {id:number;target_type:'post'|'comment';target_id:number;reason:string;details:string|null;created_at:string;reporter_name:string;target_body:string|null;target_author:string|null};
+type PendingPost = { id:number; body:string; created_at:string; author_name:string };
+type ReportEntry = {id:number;target_type:'post'|'comment';target_id:number;reason:string;details:string|null;created_at:string;reporter_name:string;target_body:string|null;target_author:string|null};
 type MembershipRequest = { request_id: number; user_id: number; display_name: string; email: string; requested_at: string };
 type AdminMember = { id:number; display_name:string; email:string|null; username:string; avatar_url:string|null; role:'member'|'moderator'|'admin'; account_status:'pending'|'active'|'suspended'|'banned'; email_verified_at:string|null; created_at:string; last_login_at:string|null; ban_reason:string|null; banned_at:string|null; suspended_until:string|null };
 
@@ -120,7 +121,8 @@ export default function App() {
   const [groupTab, setGroupTab] = useState<'discussion'|'members'|'media'|'about'|'saved'>('discussion');
   const [groupMembers, setGroupMembers] = useState<Array<{id:number;display_name:string;username:string;avatar_url:string|null;role:string}>>([]);
   const [pendingPosts, setPendingPosts] = useState<PendingPost[]>([]);
-  const [activityRows, setActivityRows] = useState<ActivityEntry[]>([]);\n  const [reportRows,setReportRows]=useState<ReportEntry[]>([]);
+  const [activityRows, setActivityRows] = useState<ActivityEntry[]>([]);
+  const [reportRows,setReportRows]=useState<ReportEntry[]>([]);
   const [adminBusy, setAdminBusy] = useState(false);
   const [adminError, setAdminError] = useState('');
   const [feedPosts, setFeedPosts] = useState<FeedPost[]>([]);
@@ -470,7 +472,13 @@ const verificationToken = new URLSearchParams(window.location.search).get('token
     if (action !== 'restore' && !reason?.trim()) return;
     let durationHours: number | undefined;
     if (action === 'suspend') {
-      const choice = window.prompt('Suspension duration:\\n1. 12 hours\\n2. 24 hours\\n3. 3 days\\n4. 7 days\\n5. 15 days\\n6. 30 days', '2');
+      const choice = window.prompt('Suspension duration:\
+1. 12 hours\
+2. 24 hours\
+3. 3 days\
+4. 7 days\
+5. 15 days\
+6. 30 days', '2');
       const durations: Record<string, number> = {'1':12,'2':24,'3':72,'4':168,'5':360,'6':720};
       if (!choice || !durations[choice.trim()]) return;
       durationHours = durations[choice.trim()];
