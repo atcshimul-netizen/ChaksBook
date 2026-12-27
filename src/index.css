@@ -1084,3 +1084,14 @@ body { background:#f0f2f5; color:#1c1e21; }
   .moderation-dialog-actions { flex-direction:column; }
   .moderation-dialog-actions button { width:100%; }
 }
+
+
+.pending-post-photos { display:grid; grid-template-columns:minmax(0,1fr); gap:4px; margin:10px 0 12px; max-width:620px; }
+.pending-post-photos a { display:block; overflow:hidden; border-radius:8px; background:#f2f5f2; }
+.pending-post-photos img { display:block; width:100%; max-height:460px; object-fit:contain; }
+.pending-post-photos.multi { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.pending-post-photos.multi img { height:190px; object-fit:cover; }
+@media(max-width:600px) {
+ .pending-post-photos img { max-height:360px; }
+ .pending-post-photos.multi img { height:150px; }
+}
