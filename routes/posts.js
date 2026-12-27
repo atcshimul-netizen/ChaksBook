@@ -55,7 +55,8 @@ router.post('/', (req,res,next)=>upload.array('photos',10)(req,res,error=>{if(er
       'INSERT INTO posts (author_id, body, status, published_at) VALUES (?, ?, ?, ?)',
       [members[0].id, body, status, isStaff ? new Date() : null]
     );
-    await savePostMentions(pool,result.insertId,members[0].id,body);\n    if (isStaff) await notifyPostMentions(pool,result.insertId,members[0].id);
+    await savePostMentions(pool,result.insertId,members[0].id,body);
+    if (isStaff) await notifyPostMentions(pool,result.insertId,members[0].id);
     if (files.length) {
       await fs.mkdir(postUploadsDir,{recursive:true});
       for (let index=0; index<files.length; index++) {
