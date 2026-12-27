@@ -991,3 +991,21 @@ body { background:#f0f2f5; color:#1c1e21; }
 .reaction-control>button { touch-action:none !important; }
 .reaction-picker { touch-action:none; }
 .reaction-picker button.highlighted { outline:2px solid #16834a; outline-offset:1px; background:#d9f2e2 !important; transform:translateY(-8px) scale(1.2); }
+
+
+/* Invisible hover bridge: keeps the desktop tray reachable across its visual gap. */
+@media (hover: hover) and (pointer: fine) {
+  .reaction-control::before {
+    content:'';
+    position:absolute;
+    z-index:59;
+    left:50%;
+    bottom:100%;
+    width:300px;
+    height:14px;
+    transform:translateX(-50%);
+    background:transparent;
+    pointer-events:auto;
+  }
+  .reaction-control:has(.reaction-picker)::before { display:block; }
+}
