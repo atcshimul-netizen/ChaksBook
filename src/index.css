@@ -396,8 +396,12 @@ footer span { padding: 0 5px; color: #16834a; }
 
 .comment-tools { position:relative; align-items:center; }
 .comment-tools .comment-reacted { color:#16834a; font-weight:700; }
-.comment-reaction-picker { display:inline-flex; gap:3px; padding:4px 6px; border:1px solid #e1e7e2; border-radius:20px; background:#fff; box-shadow:0 3px 12px #17251d18; }
-.comment-reaction-picker button { padding:2px 4px; border:0; background:transparent; font-size:15px; cursor:pointer; }
+.comment-reaction-picker { display:inline-flex; align-items:center; gap:4px; max-width:100%; padding:5px 7px; border:1px solid #e1e7e2; border-radius:22px; background:#fff; box-shadow:0 3px 12px #17251d18; }
+.comment-reaction-picker button { display:grid; place-items:center; width:29px; height:29px; padding:0; border:0; border-radius:50%; background:transparent; font-size:19px; line-height:1; cursor:pointer; transition:transform .12s ease,background .12s ease; }
+.comment-reaction-picker button:hover,.comment-reaction-picker button:focus-visible { background:#eef5ef; transform:scale(1.18); outline:none; }
+.comment-tools .comment-reaction-more { color:#16834a; font-weight:700; }
+.comment-tools .comment-reacted { color:#16834a; font-weight:700; }
+@media(max-width:600px) { .comment-reaction-picker { gap:2px; padding:4px 5px; } .comment-reaction-picker button { width:31px; height:31px; font-size:20px; } }
 
 
 /* ChaksBook community UI refresh — Facebook-inspired layout */
