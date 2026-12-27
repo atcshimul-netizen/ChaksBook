@@ -37,7 +37,8 @@ router.post('/posts/:postId/reaction', async (req,res) => {
       [postId,user.id,reaction]
     );
     if(!existing.length && posts[0].author_id!==user.id) {
-      await pool.execute(
+      const [preference]=await pool.execute('SELECT enabled FROM post_notification_preferences WHERE user_id=? AND post_id=? LIMIT 1',[posts[0].author_id,postId]);
+      if(!preference.length||preference[0].enabled) await pool.execute(
         "INSERT INTO notifications (recipient_id,actor_id,type,entity_type,entity_id,message) VALUES (?,?,'reaction','post',?,?)",
         [posts[0].author_id,user.id,postId,user.display_name+' আপনার পোস্টে রিঅ্যাকশন দিয়েছেন।']
       );
@@ -100,7 +101,8 @@ router.post('/posts/:postId/comments', async (req,res) => {
     [postId,user.id,parentId,body]
   );
   if(recipientId!==user.id) {
-    await pool.execute(
+    const [preference]=await pool.execute('SELECT enabled FROM post_notification_preferences WHERE user_id=? AND post_id=? LIMIT 1',[recipientId,postId]);
+    if(!preference.length||preference[0].enabled) await pool.execute(
       'INSERT INTO notifications (recipient_id,actor_id,type,entity_type,entity_id,message) VALUES (?,?,?,?,?,?)',
       [recipientId,user.id,type,'comment',result.insertId,user.display_name+(type==='reply'?' আপনার মন্তব্যে রিপ্লাই দিয়েছেন।':' আপনার পোস্টে মন্তব্য করেছেন।')]
     );
