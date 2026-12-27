@@ -1,5 +1,5 @@
 import { FormEvent, PointerEvent, useEffect, useRef, useState } from 'react';
-import { Coffee, Users, ShieldCheck, Mail, LockKeyhole, UserRound, CheckCircle2, Bell, Camera, X } from 'lucide-react';
+import { Coffee, Users, ShieldCheck, Mail, LockKeyhole, UserRound, CheckCircle2, Bell, Camera, X, MoreHorizontal } from 'lucide-react';
 
 type AdminOverview = { counts: { pendingPosts: number; pendingMemberships: number; unresolvedReports: number }; recentActivity: Array<{ id: number; action_type: string; target_type: string; target_id: number; created_at: string; actor_name: string | null }> };
 type ActivityEntry = { id: number; action_type: string; target_type: string; target_id: number; created_at: string; actor_name: string | null };
@@ -129,7 +129,7 @@ export default function App() {
   const [feedBusy, setFeedBusy] = useState(false);
   const [composerOpen, setComposerOpen] = useState(false);
   const [postDraft, setPostDraft] = useState('');
-  const [postPhotos, setPostPhotos] = useState<File[]>([]);
+  const [postPhotos, setPostPhotos] = useState<File[]>([]);\n  const [postMenuOpen,setPostMenuOpen]=useState<number|null>(null);\n  const [editingPost,setEditingPost]=useState<number|null>(null);\n  const [editingPostBody,setEditingPostBody]=useState('');\n  const [postActionBusy,setPostActionBusy]=useState(false);
   const postPhotoInput = useRef<HTMLInputElement|null>(null);
   const [commentPost, setCommentPost] = useState<FeedPost | null>(null);
   const [comments, setComments] = useState<CommentItem[]>([]);
@@ -671,6 +671,18 @@ const verificationToken = new URLSearchParams(window.location.search).get('token
       image.src=objectUrl;
     });
   }
+  async function savePostEdit(postId:number) {
+    setPostActionBusy(true);setError('');
+    try{const response=await fetch('/api/posts/'+postId,{method:'PATCH',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({body:editingPostBody})});const data=await response.json();if(!response.ok)throw new Error(data.error||'Could not edit post.');setFeedPosts(rows=>rows.map(post=>post.id===postId?{...post,body:data.body}:post));setEditingPost(null);setPostMenuOpen(null);setMessage(language==='bn'?'পোস্ট সম্পাদনা করা হয়েছে।':'Post updated.');}
+    catch(err){setError(err instanceof Error?err.message:'Could not edit post.');}finally{setPostActionBusy(false);}
+  }
+  async function deletePost(postId:number) {
+    if(!window.confirm(language==='bn'?'পোস্টটি স্থায়ীভাবে মুছে ফেলবেন?':'Permanently delete this post?'))return;
+    setPostActionBusy(true);setError('');
+    try{const response=await fetch('/api/posts/'+postId,{method:'DELETE',credentials:'include'});const data=await response.json();if(!response.ok)throw new Error(data.error||'Could not delete post.');setFeedPosts(rows=>rows.filter(post=>post.id!==postId));setPostMenuOpen(null);setMessage(language==='bn'?'পোস্টটি মুছে ফেলা হয়েছে।':'Post deleted.');}
+    catch(err){setError(err instanceof Error?err.message:'Could not delete post.');}finally{setPostActionBusy(false);}
+  }
+
   async function submitPost(event: FormEvent) {
     event.preventDefault();
     if(!postDraft.trim() && postPhotos.length===0)return;
@@ -853,8 +865,8 @@ const verificationToken = new URLSearchParams(window.location.search).get('token
                   {!feedBusy && feedPosts.length === 0 && <div className="empty-feed"><Coffee size={28}/><strong>{language === 'bn' ? 'এখনো কোনো পোস্ট নেই' : 'No posts yet'}</strong><span>{language === 'bn' ? 'অনুমোদিত পোস্ট এখানে দেখা যাবে।' : 'Approved posts will appear here.'}</span></div>}
                   {feedPosts.map(post => <article className="post-card" key={post.id}>
                     {(post.isAnnouncement || post.isFeatured || post.isPinned) && <div className="post-label">{post.isAnnouncement ? (language === 'bn' ? 'ঘোষণা' : 'Announcement') : post.isFeatured ? 'Featured' : (language === 'bn' ? 'পিন করা পোস্ট' : 'Pinned post')}</div>}
-                    <div className="post-author"><div className="post-avatar">{post.author.avatarUrl ? <img src={post.author.avatarUrl} alt=""/> : post.author.name.slice(0,1)}</div><div><button className="post-author-link" onClick={() => { setProfileUsername(post.author.username); setMode('profile'); }}>{post.author.name}</button><small>{post.publishedAt ? new Date(post.publishedAt).toLocaleString(language === 'bn' ? 'bn-BD' : 'en-GB') : ''}</small></div></div>
-                    {post.body && <p className="post-body">{post.body}</p>}
+                    <div className="post-header-row"><div className="post-author"><div className="post-avatar">{post.author.avatarUrl ? <img src={post.author.avatarUrl} alt=""/> : post.author.name.slice(0,1)}</div><div><button className="post-author-link" onClick={() => { setProfileUsername(post.author.username); setMode('profile'); }}>{post.author.name}</button><small>{post.publishedAt ? new Date(post.publishedAt).toLocaleString(language === 'bn' ? 'bn-BD' : 'en-GB') : ''}</small></div></div>{user?.accountStatus==='active' && (user.id===post.author.id || user.role==='admin') && <div className="post-menu-wrap"><button type="button" className="post-menu-button" aria-label={language==='bn'?'পোস্টের বিকল্প':'Post options'} aria-expanded={postMenuOpen===post.id} onClick={()=>setPostMenuOpen(postMenuOpen===post.id?null:post.id)}><MoreHorizontal size={21}/></button>{postMenuOpen===post.id && <div className="post-menu-dropdown">{user.id===post.author.id && <button type="button" disabled={postActionBusy} onClick={()=>{setEditingPost(post.id);setEditingPostBody(post.body||'');setPostMenuOpen(null);}}>{language==='bn'?'সম্পাদনা':'Edit post'}</button>}<button type="button" className="post-menu-delete" disabled={postActionBusy} onClick={()=>deletePost(post.id)}>{language==='bn'?'পোস্ট মুছুন':'Delete post'}</button></div>}</div>}</div>
+{editingPost===post.id ? <div className="post-edit-box"><textarea value={editingPostBody} onChange={e=>setEditingPostBody(e.target.value)} maxLength={10000} placeholder={language==='bn'?'পোস্ট লিখুন…':'Write your post…'}/><div><button type="button" disabled={postActionBusy} onClick={()=>setEditingPost(null)}>{language==='bn'?'বাতিল':'Cancel'}</button><button type="button" className="post-edit-save" disabled={postActionBusy||(!editingPostBody.trim()&&!post.photos.length)} onClick={()=>savePostEdit(post.id)}>{postActionBusy?(language==='bn'?'সংরক্ষণ হচ্ছে…':'Saving…'):(language==='bn'?'সেভ':'Save')}</button></div></div> : post.body && <p className="post-body">{post.body}</p>}
                     {post.photos.length > 0 && <div className={post.photos.length > 1 ? 'post-photos multi' : 'post-photos'}>{post.photos.map((photo,index) => <img key={index} src={photo} alt="Post attachment"/>)}</div>}
                     <div className="post-stats"><span>{post.reactionCount.toLocaleString()} {language === 'bn' ? 'রিঅ্যাকশন' : 'reactions'}</span><button className="comment-count-link" onClick={()=>openComments(post)}>{post.commentCount.toLocaleString()} {language === 'bn' ? 'মন্তব্য' : 'comments'}</button></div>
                     <div className="post-actions"><div className="reaction-control" onMouseEnter={()=>{if(window.matchMedia('(hover: hover) and (pointer: fine)').matches)setReactionMenu(post.id);}} onMouseLeave={e=>{if(window.matchMedia('(hover: hover) and (pointer: fine)').matches){const next=e.relatedTarget as Node|null;if(!next||!e.currentTarget.contains(next))setReactionMenu(current=>current===post.id?null:current);}}} onPointerDown={e=>startReactionPress(e,post.id)} onPointerMove={reactionPointerMove} onPointerUp={e=>finishReactionPress(post.id,e)} onPointerCancel={cancelReactionPress}><button className={post.myReaction?'reacted':''} aria-pressed={Boolean(post.myReaction)} onContextMenu={e=>e.preventDefault()} onClick={()=>{if(suppressReactionClick.current){suppressReactionClick.current=false;return;}if(post.myReaction){choosePostReaction(post.id,null);return;}choosePostReaction(post.id,'tea');}}>{reactionChoices.find(r=>r.value===post.myReaction)?.emoji||'☕'} {reactionChoices.find(r=>r.value===post.myReaction)?.label|| (language==='bn'?'চা':'Tea')}</button>{reactionMenu===post.id && <div className="reaction-picker" ref={reactionPickerRef}>{reactionChoices.map(r=><button data-reaction={r.value} className={reactionHighlight===r.value?'highlighted':''} key={r.value} title={r.label} aria-label={r.label} onPointerEnter={()=>setReactionHighlight(r.value)} onClick={()=>choosePostReaction(post.id,r.value)}>{r.emoji}</button>)}</div>}</div><button onClick={()=>openComments(post)}>💬 {language === 'bn' ? 'মন্তব্য' : 'Comment'}</button><button onClick={()=>{navigator.clipboard?.writeText(window.location.origin+'/#post-'+post.id);setMessage(language==='bn'?'পোস্টের লিংক কপি হয়েছে।':'Post link copied.');}}>↗ {language === 'bn' ? 'শেয়ার' : 'Share'}</button></div>
