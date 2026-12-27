@@ -453,11 +453,30 @@ const verificationToken = new URLSearchParams(window.location.search).get('token
   }
 
   async function decidePost(postId: number, decision: 'approve' | 'reject') {
-    const feedback = decision === 'reject' ? window.prompt('পোস্ট প্রত্যাখ্যানের কারণ লিখুন:') : '';
-    if (decision === 'reject' && !feedback?.trim()) return;
+    const reasonOptions = [
+      ['spam','স্প্যাম / Spam'],['irrelevant','গ্রুপের আলোচনার সঙ্গে সম্পর্কিত নয় / Not relevant'],
+      ['misinformation','ভুল বা বিভ্রান্তিকর তথ্য / Misinformation'],['harassment','হয়রানি / Harassment'],
+      ['hate','বিদ্বেষমূলক বক্তব্য / Hate speech'],['privacy','ব্যক্তিগত তথ্য বা গোপনীয়তা / Privacy'],
+      ['copyright','কপিরাইট লঙ্ঘন / Copyright'],['low_quality','অপর্যাপ্ত বা অস্পষ্ট কনটেন্ট / Low-quality content'],
+      ['rules','গ্রুপের নিয়ম ভঙ্গ / Group rules'],['other','অন্যান্য / Other']
+    ];
+    let reasons:string[]=[];
+    let feedback='';
+    if(decision==='reject') {
+      const promptText=(language==='bn'?'প্রত্যাখ্যানের কারণ নির্বাচন করুন (একাধিক হলে কমা দিয়ে লিখুন):\n':'Select rejection reasons (separate multiple numbers with commas):\n')+reasonOptions.map((item,index)=>(index+1)+'. '+item[1]).join('\n');
+      const selected=window.prompt(promptText);
+      if(!selected)return;
+      const indexes=selected.split(',').map(value=>Number(value.trim())-1);
+      if(!indexes.length||indexes.some(index=>!Number.isInteger(index)||index<0||index>=reasonOptions.length)){setAdminError(language==='bn'?'সঠিক কারণ নির্বাচন করুন।':'Please select valid reason numbers.');return;}
+      reasons=[...new Set(indexes.map(index=>reasonOptions[index][0]))];
+      if(reasons.includes('other')||window.confirm(language==='bn'?'অতিরিক্ত ব্যাখ্যা যোগ করতে চান?':'Would you like to add further explanation?')) {
+        feedback=window.prompt(language==='bn'?'সদস্যের জন্য অতিরিক্ত ব্যাখ্যা লিখুন:':'Add an explanation for the member:')||'';
+        if(reasons.includes('other')&&!feedback.trim()){setAdminError(language==='bn'?'অন্যান্য নির্বাচন করলে ব্যাখ্যা লিখতে হবে।':'Please explain when selecting Other.');return;}
+      }
+    }
     setAdminBusy(true); setAdminError('');
     try {
-      const response = await fetch('/api/admin/posts/' + postId + '/decision', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ decision, feedback }) });
+      const response = await fetch('/api/admin/posts/' + postId + '/decision', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ decision, reasons, feedback }) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'সিদ্ধান্ত সংরক্ষণ করা যায়নি।');
       setMessage(localiseApiMessage(data.message, language));
