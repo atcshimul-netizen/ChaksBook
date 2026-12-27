@@ -124,6 +124,8 @@ export default function App() {
   const [groupTab, setGroupTab] = useState<'discussion'|'members'|'media'|'about'|'saved'>('discussion');
   const [groupMembers, setGroupMembers] = useState<Array<{id:number;display_name:string;username:string;avatar_url:string|null;role:string}>>([]);
   const [pendingPosts, setPendingPosts] = useState<PendingPost[]>([]);
+  const [pendingPostQuery,setPendingPostQuery]=useState('');
+  const [pendingPostSort,setPendingPostSort]=useState<'oldest'|'newest'>('oldest');
   const [activityRows, setActivityRows] = useState<ActivityEntry[]>([]);
   const [reportRows,setReportRows]=useState<ReportEntry[]>([]);
   const [rejectingPostId,setRejectingPostId]=useState<number|null>(null);
@@ -528,6 +530,18 @@ const verificationToken = new URLSearchParams(window.location.search).get('token
       setMessage(localiseApiMessage(data.message,language));
     } catch(err) { setAdminError(err instanceof Error?err.message:'নিয়মের অবস্থা পরিবর্তন করা যায়নি।'); }
     finally { setAdminBusy(false); }
+  }
+
+  async function refreshPendingPosts() {
+    setAdminBusy(true); setAdminError('');
+    try {
+      const response = await fetch('/api/admin/posts/pending', { credentials: 'include' });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'পোস্ট লোড করা যায়নি।');
+      setPendingPosts(data.posts || []);
+    } catch (err) {
+      setAdminError(err instanceof Error ? err.message : 'পোস্ট লোড করা যায়নি।');
+    } finally { setAdminBusy(false); }
   }
 
   async function decidePost(postId: number, decision: 'approve' | 'reject', ruleIds:number[]=[], feedback='') {
@@ -1152,7 +1166,11 @@ const verificationToken = new URLSearchParams(window.location.search).get('token
                   <div className="admin-panel"><h3>{language === 'bn' ? 'সাম্প্রতিক মডারেশন কার্যক্রম' : 'Recent Moderation Activity'}</h3>{overview.recentActivity.length ? overview.recentActivity.map(item => <div className="activity-row" key={item.id}><strong>{item.actor_name || 'System'}</strong><span>{item.action_type.replaceAll('_',' ')}</span><small>{new Date(item.created_at).toLocaleString()}</small></div>) : <p className="admin-muted">{language === 'bn' ? 'এখনো কোনো কার্যক্রম নেই।' : 'No activity yet.'}</p>}</div>
                 </>
               )}
-              {adminTab === 'posts' && <div className="admin-panel"><h3>{language === 'bn' ? 'অনুমোদনের অপেক্ষায় থাকা পোস্ট' : 'Pending Posts'}</h3>{pendingPosts.length ? pendingPosts.map(post => <div className="pending-post-row" key={post.id}><strong>{post.author_name}</strong>{post.body && <p>{post.body}</p>}{post.photos?.length > 0 && <div className={`pending-post-photos ${post.photos.length > 1 ? 'multi' : ''}`}>{post.photos.map((photo,index) => <a key={photo+index} href={photo} target="_blank" rel="noreferrer" aria-label={language === 'bn' ? 'ছবি পূর্ণ আকারে দেখুন' : 'Open full-size photo'}><img src={photo} alt={language === 'bn' ? 'পর্যালোচনার অপেক্ষায় থাকা পোস্টের ছবি' : 'Pending post attachment'} loading="lazy" /></a>)}</div>}<small>{new Date(post.created_at).toLocaleString()}</small><div className="request-actions"><button disabled={adminBusy} onClick={() => decidePost(post.id, 'approve')}>{language === 'bn' ? 'অনুমোদন ও প্রকাশ' : 'Approve & Publish'}</button><button className="reject-button" disabled={adminBusy} onClick={() => {setRejectingPostId(post.id);setSelectedRejectionRuleIds([]);setRejectionFeedback('');setAdminError('');}}>{language === 'bn' ? 'প্রত্যাখ্যান' : 'Decline'}</button></div></div>) : <p className="admin-muted">{language === 'bn' ? 'এখন কোনো পোস্ট অনুমোদনের অপেক্ষায় নেই।' : 'No posts are waiting for approval.'}</p>}</div>}
+              {adminTab === 'posts' && <div className="admin-panel">
+                <div className="pending-post-heading"><div><h3>{language === 'bn' ? 'অনুমোদনের অপেক্ষায় থাকা পোস্ট' : 'Pending Posts'}</h3><small>{pendingPosts.length} {language==='bn'?'টি পোস্ট অপেক্ষমাণ':'posts awaiting review'}</small></div><button type="button" className="pending-refresh-button" disabled={adminBusy} onClick={refreshPendingPosts}>{language==='bn'?'রিফ্রেশ':'Refresh'}</button></div>
+                {pendingPosts.length>0 && <div className="pending-post-tools"><input type="search" value={pendingPostQuery} onChange={event=>setPendingPostQuery(event.target.value)} placeholder={language==='bn'?'সদস্য বা পোস্ট খুঁজুন…':'Search member or post…'} aria-label={language==='bn'?'সদস্য বা পোস্ট খুঁজুন':'Search member or post'}/><select value={pendingPostSort} onChange={event=>setPendingPostSort(event.target.value as 'oldest'|'newest')} aria-label={language==='bn'?'পোস্ট সাজান':'Sort pending posts'}><option value="oldest">{language==='bn'?'পুরোনো আগে':'Oldest first'}</option><option value="newest">{language==='bn'?'নতুন আগে':'Newest first'}</option></select></div>}
+                {pendingPosts.length ? (()=>{const query=pendingPostQuery.trim().toLocaleLowerCase();const visible=[...pendingPosts].filter(post=>!query||post.author_name.toLocaleLowerCase().includes(query)||(post.body||'').toLocaleLowerCase().includes(query)).sort((a,b)=>pendingPostSort==='oldest'?new Date(a.created_at).getTime()-new Date(b.created_at).getTime():new Date(b.created_at).getTime()-new Date(a.created_at).getTime());return visible.length? <>{visible.map(post => <div className="pending-post-row" key={post.id}><strong>{post.author_name}</strong>{post.body && <p>{post.body}</p>}{post.photos?.length > 0 && <div className={`pending-post-photos ${post.photos.length > 1 ? 'multi' : ''}`}>{post.photos.map((photo,index) => <a key={photo+index} href={photo} target="_blank" rel="noreferrer" aria-label={language === 'bn' ? 'ছবি পূর্ণ আকারে দেখুন' : 'Open full-size photo'}><img src={photo} alt={language === 'bn' ? 'পর্যালোচনার অপেক্ষায় থাকা পোস্টের ছবি' : 'Pending post attachment'} loading="lazy" /></a>)}</div>}<small>{new Date(post.created_at).toLocaleString(language==='bn'?'bn-BD':'en-GB')}</small><div className="request-actions"><button disabled={adminBusy} onClick={() => decidePost(post.id, 'approve')}>{language === 'bn' ? 'অনুমোদন ও প্রকাশ' : 'Approve & Publish'}</button><button className="reject-button" disabled={adminBusy} onClick={() => {setRejectingPostId(post.id);setSelectedRejectionRuleIds([]);setRejectionFeedback('');setAdminError('');}}>{language === 'bn' ? 'প্রত্যাখ্যান' : 'Decline'}</button></div></div>)}</>:<p className="admin-muted pending-empty-filter">{language==='bn'?'এই অনুসন্ধানে কোনো পোস্ট পাওয়া যায়নি।':'No pending posts match your search.'}</p>})() : <p className="admin-muted">{language === 'bn' ? 'এখন কোনো পোস্ট অনুমোদনের অপেক্ষায় নেই।' : 'No posts are waiting for approval.'}</p>}
+              </div>}
               {adminTab === 'members' && (
                 <div className="admin-panel"><h3>{language === 'bn' ? 'সদস্যপদ অনুরোধ' : 'Membership Requests'}</h3>{requests.length ? requests.map(item => <div className="request-row" key={item.request_id}><div className="request-person"><strong>{item.display_name}</strong><span>{item.email}</span><small>{new Date(item.requested_at).toLocaleDateString()}</small></div><div className="request-actions"><button disabled={adminBusy} onClick={() => decideMembership(item.request_id, 'approve')}>{language === 'bn' ? 'অনুমোদন' : 'Approve'}</button><button className="reject-button" disabled={adminBusy} onClick={() => decideMembership(item.request_id, 'reject')}>{language === 'bn' ? 'প্রত্যাখ্যান' : 'Decline'}</button></div></div>) : <p className="admin-muted">{language === 'bn' ? 'এখন কোনো অপেক্ষমাণ যাচাইকৃত আবেদন নেই।' : 'No verified membership requests are waiting for approval.'}</p>}</div>
               )}
