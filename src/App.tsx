@@ -135,14 +135,35 @@ export default function App() {
   const [commentBusy, setCommentBusy] = useState(false);
   const [replyTo, setReplyTo] = useState<CommentItem | null>(null);
   const [reactionMenu, setReactionMenu] = useState<number | null>(null);
+  const [reactionHighlight, setReactionHighlight] = useState<string>('tea');
+  const reactionPickerRef = useRef<HTMLDivElement|null>(null);
   const reactionHoldTimer = useRef<number | null>(null);
+  const reactionLongPressActivated = useRef(false);
   const suppressReactionClick = useRef(false);
   const [commentReactionMenu, setCommentReactionMenu] = useState<number | null>(null);
   const [commentSort, setCommentSort] = useState<'relevant'|'newest'|'oldest'>('relevant');
   const [editingComment, setEditingComment] = useState<number | null>(null);
   const [editCommentDraft, setEditCommentDraft] = useState('');
 
-  const verificationToken = new URLSearchParams(window.location.search).get('token');
+  function notificationMessage(n:AppNotification,language:'bn'|'en') {
+  const actor=n.actor_name|| (language==='bn'?'কেউ একজন':'Someone');
+  const messages:Record<string,{en:string;bn:string}> = {
+    reaction:{en:`${actor} reacted to your post.`,bn:`${actor} আপনার পোস্টে রিঅ্যাকশন দিয়েছেন।`},
+    comment:{en:`${actor} commented on your post.`,bn:`${actor} আপনার পোস্টে মন্তব্য করেছেন।`},
+    reply:{en:`${actor} replied to your comment.`,bn:`${actor} আপনার মন্তব্যে রিপ্লাই দিয়েছেন।`},
+    tag:{en:`${actor} mentioned you.`,bn:`${actor} আপনাকে উল্লেখ করেছেন।`},
+    post_approved:{en:'Your post has been approved.',bn:'আপনার পোস্ট অনুমোদিত হয়েছে।'},
+    post_rejected:{en:'Your post was not approved.',bn:'আপনার পোস্টটি অনুমোদিত হয়নি।'},
+    membership_approved:{en:'Your membership has been approved.',bn:'আপনার সদস্যপদ অনুমোদিত হয়েছে।'},
+    membership_rejected:{en:'Your membership request was declined.',bn:'আপনার সদস্যপদের আবেদন গ্রহণ করা হয়নি।'},
+    report:{en:'There is an update on a report.',bn:'একটি রিপোর্টের বিষয়ে আপডেট রয়েছে।'},
+    system:{en:'You have a new notification.',bn:'আপনার জন্য নতুন নোটিফিকেশন রয়েছে。'}
+  };
+  const item=messages[n.type]||{en:'You have a new notification.',bn:'আপনার জন্য নতুন নোটিফিকেশন রয়েছে।'};
+  return language==='bn'?item.bn:item.en;
+}
+
+const verificationToken = new URLSearchParams(window.location.search).get('token');
 
   const pathForMode = (next: typeof mode) => ({
     home: '/', login: '/login', register: '/join', verify: '/verify-email', resend: '/resend-verification', forgot: '/forgot-password', reset: '/reset-password',
@@ -505,7 +526,35 @@ export default function App() {
       .finally(() => setFeedBusy(false));
   }, [mode, feedSort]);
 
-  const reactionChoices = [{value:'like',label:'Like',emoji:'👍'},{value:'love',label:'Love',emoji:'❤️'},{value:'haha',label:'Haha',emoji:'😂'},{value:'wow',label:'Wow',emoji:'😮'},{value:'sad',label:'Sad',emoji:'😢'},{value:'angry',label:'Angry',emoji:'😡'}];
+  const reactionChoices = [{value:'tea',label:'Tea',emoji:'☕'},{value:'love',label:'Love',emoji:'❤️'},{value:'haha',label:'Haha',emoji:'😂'},{value:'wow',label:'Wow',emoji:'😮'},{value:'sad',label:'Sad',emoji:'😢'},{value:'angry',label:'Angry',emoji:'😡'}];
+  function reactionPointerMove(event: React.PointerEvent<HTMLButtonElement>) {
+    if (!reactionLongPressActivated.current || !reactionPickerRef.current) return;
+    const bounds=reactionPickerRef.current.getBoundingClientRect();
+    const x=Math.max(0,Math.min(bounds.width-1,event.clientX-bounds.left));
+    const index=Math.max(0,Math.min(reactionChoices.length-1,Math.floor(x/bounds.width*reactionChoices.length)));
+    setReactionHighlight(reactionChoices[index].value);
+  }
+  function startReactionPress(event: React.PointerEvent<HTMLButtonElement>,postId:number) {
+    if(event.pointerType==='mouse' && event.button!==0)return;
+    reactionLongPressActivated.current=false;
+    suppressReactionClick.current=false;
+    try{event.currentTarget.setPointerCapture(event.pointerId);}catch{/* capture may be unavailable */}
+    reactionHoldTimer.current=window.setTimeout(()=>{
+      reactionLongPressActivated.current=true;
+      suppressReactionClick.current=true;
+      setReactionHighlight('tea');
+      setReactionMenu(postId);
+    },320);
+  }
+  function finishReactionPress(postId:number) {
+    if(reactionHoldTimer.current!==null){window.clearTimeout(reactionHoldTimer.current);reactionHoldTimer.current=null;}
+    if(reactionLongPressActivated.current){
+      const selected=reactionHighlight;
+      reactionLongPressActivated.current=false;
+      suppressReactionClick.current=true;
+      choosePostReaction(postId,selected);
+    }
+  }
   async function choosePostReaction(postId:number,reaction:string|null) {
     if (!user || user.accountStatus !== 'active') { setMode('login'); return; }
     setReactionMenu(null);
@@ -663,7 +712,7 @@ export default function App() {
           <span className="brand-mark"><Coffee size={21} strokeWidth={2.4} /></span>
           <span>ChaksBook</span>
         </a>
-        <div className="header-tools"><span className="topbar-note">{language === 'bn' ? 'চা-খোর কল্যাণ সমিতি' : 'Chakosh Community'}</span>{user?.accountStatus==='active' && <div className="notification-wrap"><button className="notification-bell" aria-label="Notifications" onClick={()=>{const opening=!notificationsOpen;setNotificationsOpen(opening);if(opening)loadNotifications();}}><Bell size={20}/>{unreadNotifications>0 && <span className="notification-count">{unreadNotifications>99?'99+':unreadNotifications}</span>}</button>{notificationsOpen && <div className="notification-popover"><div className="notification-heading"><button type="button" className="notification-back" aria-label="Back to group" onClick={()=>setNotificationsOpen(false)}>←</button><strong>{language==='bn'?'নোটিফিকেশন' : 'Notifications'}</strong><button onClick={markAllNotificationsRead} disabled={!unreadNotifications}>{language==='bn'?'সব পড়া হয়েছে' : 'Mark all read'}</button></div>{notificationsBusy?<p className="notification-empty">Loading…</p>:notifications.length===0?<p className="notification-empty">{language==='bn'?'এখনো কোনো নোটিফিকেশন নেই।':'You have no notifications yet.'}</p>:<div className="notification-list">{notifications.map(n=><button key={n.id} className={'notification-item '+(!n.is_read?'unread':'')} onClick={()=>openNotification(n)}><span className="notification-avatar">{n.actor_avatar?<img src={n.actor_avatar} alt=""/>:(n.actor_name||'C').slice(0,1)}</span><span className="notification-copy"><span>{n.message}</span><small>{n.actor_name && n.actor_name+' · '}{new Date(n.created_at).toLocaleString(language==='bn'?'bn-BD':'en-GB')}</small></span>{!n.is_read && <i/>}</button>)}</div>}</div>}</div>}<div className="language-switch" aria-label="Language"><button type="button" className={language === 'bn' ? 'active' : ''} onClick={() => changeLanguage('bn')}>বাংলা</button><button type="button" className={language === 'en' ? 'active' : ''} onClick={() => changeLanguage('en')}>English</button></div></div>
+        <div className="header-tools"><span className="topbar-note">{language === 'bn' ? 'চা-খোর কল্যাণ সমিতি' : 'Chakosh Community'}</span>{user?.accountStatus==='active' && <div className="notification-wrap"><button className="notification-bell" aria-label="Notifications" onClick={()=>{const opening=!notificationsOpen;setNotificationsOpen(opening);if(opening)loadNotifications();}}><Bell size={20}/>{unreadNotifications>0 && <span className="notification-count">{unreadNotifications>99?'99+':unreadNotifications}</span>}</button>{notificationsOpen && <div className="notification-popover"><div className="notification-heading"><button type="button" className="notification-back" aria-label="Back to group" onClick={()=>setNotificationsOpen(false)}>←</button><strong>{language==='bn'?'নোটিফিকেশন' : 'Notifications'}</strong><button onClick={markAllNotificationsRead} disabled={!unreadNotifications}>{language==='bn'?'সব পড়া হয়েছে' : 'Mark all read'}</button></div>{notificationsBusy?<p className="notification-empty">Loading…</p>:notifications.length===0?<p className="notification-empty">{language==='bn'?'এখনো কোনো নোটিফিকেশন নেই।':'You have no notifications yet.'}</p>:<div className="notification-list">{notifications.map(n=><button key={n.id} className={'notification-item '+(!n.is_read?'unread':'')} onClick={()=>openNotification(n)}><span className="notification-avatar">{n.actor_avatar?<img src={n.actor_avatar} alt=""/>:(n.actor_name||'C').slice(0,1)}</span><span className="notification-copy"><span>{notificationMessage(n,language)}</span><small>{n.actor_name && n.actor_name+' · '}{new Date(n.created_at).toLocaleString(language==='bn'?'bn-BD':'en-GB')}</small></span>{!n.is_read && <i/>}</button>)}</div>}</div>}</div>}<div className="language-switch" aria-label="Language"><button type="button" className={language === 'bn' ? 'active' : ''} onClick={() => changeLanguage('bn')}>বাংলা</button><button type="button" className={language === 'en' ? 'active' : ''} onClick={() => changeLanguage('en')}>English</button></div></div>
       </header>
 
       <section className="auth-shell">
@@ -709,7 +758,7 @@ export default function App() {
                     {post.body && <p className="post-body">{post.body}</p>}
                     {post.photos.length > 0 && <div className={post.photos.length > 1 ? 'post-photos multi' : 'post-photos'}>{post.photos.map((photo,index) => <img key={index} src={photo} alt="Post attachment"/>)}</div>}
                     <div className="post-stats"><span>{post.reactionCount.toLocaleString()} {language === 'bn' ? 'রিঅ্যাকশন' : 'reactions'}</span><button className="comment-count-link" onClick={()=>openComments(post)}>{post.commentCount.toLocaleString()} {language === 'bn' ? 'মন্তব্য' : 'comments'}</button></div>
-                    <div className="post-actions"><div className="reaction-control"><button className={post.myReaction?'reacted':''} onPointerDown={()=>{suppressReactionClick.current=false;reactionHoldTimer.current=window.setTimeout(()=>{suppressReactionClick.current=true;setReactionMenu(post.id);},350);}} onPointerUp={()=>{if(reactionHoldTimer.current!==null){window.clearTimeout(reactionHoldTimer.current);reactionHoldTimer.current=null;}}} onPointerLeave={()=>{if(reactionHoldTimer.current!==null){window.clearTimeout(reactionHoldTimer.current);reactionHoldTimer.current=null;}}} onContextMenu={e=>e.preventDefault()} onClick={()=>{if(suppressReactionClick.current){suppressReactionClick.current=false;return;}setReactionMenu(reactionMenu===post.id?null:post.id);}}>{reactionChoices.find(r=>r.value===post.myReaction)?.emoji||'👍'} {post.myReaction|| (language==='bn'?'লাইক':'Like')}</button>{reactionMenu===post.id && <div className="reaction-picker">{reactionChoices.map(r=><button key={r.value} title={r.label} onClick={()=>choosePostReaction(post.id,r.value)}>{r.emoji}</button>)}{post.myReaction && <button title="Remove reaction" onClick={()=>choosePostReaction(post.id,null)}>×</button>}</div>}</div><button onClick={()=>openComments(post)}>💬 {language === 'bn' ? 'মন্তব্য' : 'Comment'}</button><button onClick={()=>{navigator.clipboard?.writeText(window.location.origin+'/#post-'+post.id);setMessage(language==='bn'?'পোস্টের লিংক কপি হয়েছে।':'Post link copied.');}}>↗ {language === 'bn' ? 'শেয়ার' : 'Share'}</button></div>
+                    <div className="post-actions"><div className="reaction-control"><button className={post.myReaction?'reacted':''} onPointerDown={e=>startReactionPress(e,post.id)} onPointerMove={reactionPointerMove} onPointerUp={()=>finishReactionPress(post.id)} onPointerCancel={()=>{if(reactionHoldTimer.current!==null)window.clearTimeout(reactionHoldTimer.current);reactionHoldTimer.current=null;reactionLongPressActivated.current=false;}} onContextMenu={e=>e.preventDefault()} onClick={()=>{if(suppressReactionClick.current){suppressReactionClick.current=false;return;}setReactionHighlight('tea');setReactionMenu(reactionMenu===post.id?null:post.id);}}>{reactionChoices.find(r=>r.value===post.myReaction)?.emoji||'☕'} {reactionChoices.find(r=>r.value===post.myReaction)?.label|| (language==='bn'?'চা':'Tea')}</button>{reactionMenu===post.id && <div className="reaction-picker" ref={reactionPickerRef}>{reactionChoices.map(r=><button className={reactionHighlight===r.value?'highlighted':''} key={r.value} title={r.label} aria-label={r.label} onPointerEnter={()=>setReactionHighlight(r.value)} onClick={()=>choosePostReaction(post.id,r.value)}>{r.emoji}</button>)}</div>}</div><button onClick={()=>openComments(post)}>💬 {language === 'bn' ? 'মন্তব্য' : 'Comment'}</button><button onClick={()=>{navigator.clipboard?.writeText(window.location.origin+'/#post-'+post.id);setMessage(language==='bn'?'পোস্টের লিংক কপি হয়েছে।':'Post link copied.');}}>↗ {language === 'bn' ? 'শেয়ার' : 'Share'}</button></div>
                   </article>)}
                 </section>
                  </>}
@@ -719,7 +768,7 @@ export default function App() {
                 <div className="comments-post-context">{commentPost.body}</div><div className="comments-sort"><span>{language==='bn'?'মন্তব্য সাজান':'Sort comments'}</span><select value={commentSort} onChange={e=>changeCommentSort(e.target.value as 'relevant'|'newest'|'oldest')}><option value="relevant">{language==='bn'?'প্রাসঙ্গিক':'Most relevant'}</option><option value="newest">{language==='bn'?'নতুন':'Newest'}</option><option value="oldest">{language==='bn'?'পুরোনো':'Oldest'}</option></select></div><div className="comments-list">
                   {comments.length===0 ? <p className="admin-muted">{language==='bn'?'এখনো কোনো মন্তব্য নেই।':'No comments yet.'}</p> : comments.filter(c=>!c.parentId).map(c=><div className="comment-thread" key={c.id}>
                     <div className="comment-item"><div className="mini-avatar">{c.author.name.slice(0,1)}</div><div className="comment-bubble"><strong>{c.author.name}</strong>{editingComment===c.id?<><textarea className="comment-edit-input" value={editCommentDraft} onChange={e=>setEditCommentDraft(e.target.value)}/><div className="comment-edit-actions"><button onClick={()=>saveCommentEdit(c.id)}>{language==='bn'?'সেভ':'Save'}</button><button onClick={()=>setEditingComment(null)}>{language==='bn'?'বাতিল':'Cancel'}</button></div></>:<><p>{c.deleted?(language==='bn'?'এই মন্তব্যটি মুছে ফেলা হয়েছে।':'This comment was deleted.'):c.body}</p><small>{new Date(c.createdAt).toLocaleString(language==='bn'?'bn-BD':'en-GB')}{c.edited?' · Edited':''}</small></>}</div></div>
-                    <div className="comment-tools">{!c.deleted && <button onClick={()=>setReplyTo(c)}>{language==='bn'?'রিপ্লাই':'Reply'}</button>}{user?.id===c.author.id && !c.deleted && <><button onClick={()=>{setEditingComment(c.id);setEditCommentDraft(c.body);}}>{language==='bn'?'সম্পাদনা':'Edit'}</button><button onClick={()=>deleteComment(c.id)}>{language==='bn'?'মুছুন':'Delete'}</button></>}<button className={c.myReaction?'comment-reacted':''} onClick={()=>chooseCommentReaction(c.id,c.myReaction?null:'like')}>{c.myReaction==='love'?'❤️':c.myReaction==='haha'?'😂':c.myReaction==='wow'?'😮':c.myReaction==='sad'?'😢':c.myReaction==='angry'?'😡':'👍'} {c.reactionCount||''}</button><button onClick={()=>setCommentReactionMenu(commentReactionMenu===c.id?null:c.id)}>•••</button>{commentReactionMenu===c.id && <span className="comment-reaction-picker">{reactionChoices.map(r=><button key={r.value} title={r.label} onClick={()=>chooseCommentReaction(c.id,r.value)}>{r.emoji}</button>)}</span>}</div>
+                    <div className="comment-tools">{!c.deleted && <button onClick={()=>setReplyTo(c)}>{language==='bn'?'রিপ্লাই':'Reply'}</button>}{user?.id===c.author.id && !c.deleted && <><button onClick={()=>{setEditingComment(c.id);setEditCommentDraft(c.body);}}>{language==='bn'?'সম্পাদনা':'Edit'}</button><button onClick={()=>deleteComment(c.id)}>{language==='bn'?'মুছুন':'Delete'}</button></>}<button className={c.myReaction?'comment-reacted':''} onClick={()=>chooseCommentReaction(c.id,c.myReaction?null:'tea')}>{c.myReaction==='love'?'❤️':c.myReaction==='haha'?'😂':c.myReaction==='wow'?'😮':c.myReaction==='sad'?'😢':c.myReaction==='angry'?'😡':'☕'} {c.reactionCount||''}</button><button onClick={()=>setCommentReactionMenu(commentReactionMenu===c.id?null:c.id)}>•••</button>{commentReactionMenu===c.id && <span className="comment-reaction-picker">{reactionChoices.map(r=><button key={r.value} title={r.label} onClick={()=>chooseCommentReaction(c.id,r.value)}>{r.emoji}</button>)}</span>}</div>
                     {comments.filter(reply=>reply.parentId===c.id).map(reply=><div className="comment-reply" key={reply.id}><div className="mini-avatar">{reply.author.name.slice(0,1)}</div><div className="comment-bubble"><strong>{reply.author.name}</strong><p>{reply.body}</p><small>{new Date(reply.createdAt).toLocaleString(language==='bn'?'bn-BD':'en-GB')}</small></div></div>)}
                   </div>)}
                 </div>
