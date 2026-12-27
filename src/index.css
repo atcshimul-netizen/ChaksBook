@@ -1033,7 +1033,8 @@ body { background:#f0f2f5; color:#1c1e21; }
     object-position: center;
     background: #f0f2f5;
   }
-}\n
+}
+
 .post-header-row { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; }
 .post-menu-wrap { position:relative; flex:0 0 auto; margin:-5px -7px 0 0; }
 .post-menu-button { display:grid; place-items:center; width:36px; height:36px; border:0; border-radius:50%; background:transparent; color:#68766c; cursor:pointer; }
