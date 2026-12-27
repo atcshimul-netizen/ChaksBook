@@ -88,7 +88,7 @@ router.get('/me/media', async (req,res) => {
 router.post('/me/upload', async (req,res) => {
   const user=await getSessionUser(req);
   if(!user) return res.status(401).json({error:'Log in to upload a profile photo.'});
-  profileUpload.single('photo')(req,res,error=>{
+  profileUpload.single('photo')(req,res,async error=>{
     if(error) return res.status(400).json({error:error.message||'Image upload failed.'});
     if(!req.file) return res.status(400).json({error:'Choose an image first.'});
     try {
