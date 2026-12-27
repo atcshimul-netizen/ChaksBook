@@ -18,8 +18,8 @@ async function storeMentions(pool,table,idColumn,id,users,actorId,entityType){
   const tableName=table==='post_mentions'?'post_mentions':'comment_mentions';
   const fk=table==='post_mentions'?'post_id':'comment_id';
   for(const person of users){
-    await pool.execute(`INSERT IGNORE INTO ${tableName} (${fk},mentioned_user_id) VALUES (?,?)`,[id,person.id]);
-    await pool.execute("INSERT INTO notifications (recipient_id,actor_id,type,entity_type,entity_id,message) VALUES (?,?,'tag',?,?,?)",[person.id,actorId,entityType,id,'আপনাকে একটি পোস্ট বা মন্তব্যে উল্লেখ করা হয়েছে।']);
+    const [inserted]=await pool.execute(`INSERT IGNORE INTO ${tableName} (${fk},mentioned_user_id) VALUES (?,?)`,[id,person.id]);
+    if(inserted.affectedRows) await pool.execute("INSERT INTO notifications (recipient_id,actor_id,type,entity_type,entity_id,message) VALUES (?,?,'tag',?,?,?)",[person.id,actorId,entityType,id,'আপনাকে একটি পোস্ট বা মন্তব্যে উল্লেখ করা হয়েছে।']);
   }
 }
 
@@ -164,7 +164,13 @@ router.patch('/comments/:commentId', async (req,res) => {
     [body,commentId,user.id]
   );
   if(!result.affectedRows) return res.status(404).json({error:'মন্তব্যটি পাওয়া যায়নি অথবা আপনি এটি সম্পাদনা করতে পারবেন না।'});
-  const [rows]=await getDatabasePool().execute('SELECT body,edited_at FROM comments WHERE id=?',[commentId]);
+  const pool=getDatabasePool();
+  const mentioned=await resolveMentions(pool,body,user.id);
+  const [existing]=await pool.execute('SELECT mentioned_user_id FROM comment_mentions WHERE comment_id=?',[commentId]);
+  const keep=new Set(mentioned.map(person=>Number(person.id)));
+  for(const item of existing) if(!keep.has(Number(item.mentioned_user_id))) await pool.execute('DELETE FROM comment_mentions WHERE comment_id=? AND mentioned_user_id=?',[commentId,item.mentioned_user_id]);
+  await storeMentions(pool,'comment_mentions','comment_id',commentId,mentioned,user.id,'comment');
+  const [rows]=await pool.execute('SELECT body,edited_at FROM comments WHERE id=?',[commentId]);
   return res.json({body:rows[0].body,edited:true,editedAt:rows[0].edited_at});
 });
 
