@@ -1047,3 +1047,9 @@ body { background:#f0f2f5; color:#1c1e21; }
 .post-edit-box>div { display:flex; justify-content:flex-end; gap:8px; margin-top:8px; }
 .post-edit-box button { padding:7px 12px; border:1px solid #dce5de; border-radius:7px; background:#fff; color:#506055; cursor:pointer; }
 .post-edit-box .post-edit-save { border-color:#16834a; background:#16834a; color:#fff; }
+
+/* Anchor the post options to the card itself, independent of header flex sizing. */
+.post-card { position:relative; }
+.post-header-row { display:block !important; position:relative; min-height:40px; padding-right:44px; }
+.post-header-row > .post-author { display:flex; align-items:center; }
+.post-header-row > .post-menu-wrap { position:absolute; top:-5px; right:-7px; margin:0; z-index:5; }
