@@ -534,7 +534,10 @@ const verificationToken = new URLSearchParams(window.location.search).get('token
     // On touch, horizontal movement anywhere on the screen previews the six reactions.
     // The pointer must still be released over an actual emoji to commit it.
     if (event.pointerType === 'touch') {
-      const ratio = Math.max(0, Math.min(0.999, event.clientX / Math.max(1, window.innerWidth)));
+      const tray = reactionPickerRef.current.getBoundingClientRect();
+      // Map the full horizontal width of the visible tray, regardless of finger height.
+      if (event.clientX < tray.left || event.clientX > tray.right) return;
+      const ratio = Math.max(0, Math.min(0.999, (event.clientX - tray.left) / Math.max(1, tray.width)));
       const index = Math.floor(ratio * reactionChoices.length);
       const next = reactionChoices[index]?.value || 'tea';
       reactionHighlightRef.current = next;
@@ -571,11 +574,15 @@ const verificationToken = new URLSearchParams(window.location.search).get('token
   function finishReactionPress(postId:number,event:PointerEvent<HTMLDivElement>) {
     if(reactionHoldTimer.current!==null){window.clearTimeout(reactionHoldTimer.current);reactionHoldTimer.current=null;}
     if(reactionLongPressActivated.current){
-      const buttons = Array.from(reactionPickerRef.current?.querySelectorAll<HTMLButtonElement>('button[data-reaction]') || []);
-      const releasedOnEmoji = buttons.some(button => {
-        const rect = button.getBoundingClientRect();
-        return event.clientX >= rect.left && event.clientX <= rect.right && event.clientY >= rect.top && event.clientY <= rect.bottom;
-      });
+      const tray = reactionPickerRef.current?.getBoundingClientRect();
+      // On touch, release may be above/below the emoji row, but must stay within its horizontal span.
+      const releasedOnEmoji = Boolean(tray && event.clientX >= tray.left && event.clientX <= tray.right && (event.pointerType === 'touch' || (() => {
+        const buttons = Array.from(reactionPickerRef.current?.querySelectorAll<HTMLButtonElement>('button[data-reaction]') || []);
+        return buttons.some(button => {
+          const rect = button.getBoundingClientRect();
+          return event.clientX >= rect.left && event.clientX <= rect.right && event.clientY >= rect.top && event.clientY <= rect.bottom;
+        });
+      })());
       const selected=reactionHighlightRef.current;
       reactionLongPressActivated.current=false;
       suppressReactionClick.current=true;
@@ -793,7 +800,7 @@ const verificationToken = new URLSearchParams(window.location.search).get('token
                     {post.body && <p className="post-body">{post.body}</p>}
                     {post.photos.length > 0 && <div className={post.photos.length > 1 ? 'post-photos multi' : 'post-photos'}>{post.photos.map((photo,index) => <img key={index} src={photo} alt="Post attachment"/>)}</div>}
                     <div className="post-stats"><span>{post.reactionCount.toLocaleString()} {language === 'bn' ? 'রিঅ্যাকশন' : 'reactions'}</span><button className="comment-count-link" onClick={()=>openComments(post)}>{post.commentCount.toLocaleString()} {language === 'bn' ? 'মন্তব্য' : 'comments'}</button></div>
-                    <div className="post-actions"><div className="reaction-control" onMouseEnter={()=>{if(window.matchMedia('(hover: hover) and (pointer: fine)').matches)setReactionMenu(post.id);}} onMouseLeave={()=>{if(window.matchMedia('(hover: hover) and (pointer: fine)').matches)setReactionMenu(current=>current===post.id?null:current);}} onPointerDown={e=>startReactionPress(e,post.id)} onPointerMove={reactionPointerMove} onPointerUp={e=>finishReactionPress(post.id,e)} onPointerCancel={cancelReactionPress}><button className={post.myReaction?'reacted':''} aria-pressed={Boolean(post.myReaction)} onContextMenu={e=>e.preventDefault()} onClick={()=>{if(suppressReactionClick.current){suppressReactionClick.current=false;return;}if(post.myReaction){choosePostReaction(post.id,null);return;}choosePostReaction(post.id,'tea');}}>{reactionChoices.find(r=>r.value===post.myReaction)?.emoji||'☕'} {reactionChoices.find(r=>r.value===post.myReaction)?.label|| (language==='bn'?'চা':'Tea')}</button>{reactionMenu===post.id && <div className="reaction-picker" ref={reactionPickerRef}>{reactionChoices.map(r=><button data-reaction={r.value} className={reactionHighlight===r.value?'highlighted':''} key={r.value} title={r.label} aria-label={r.label} onPointerEnter={()=>setReactionHighlight(r.value)} onClick={()=>choosePostReaction(post.id,r.value)}>{r.emoji}</button>)}</div>}</div><button onClick={()=>openComments(post)}>💬 {language === 'bn' ? 'মন্তব্য' : 'Comment'}</button><button onClick={()=>{navigator.clipboard?.writeText(window.location.origin+'/#post-'+post.id);setMessage(language==='bn'?'পোস্টের লিংক কপি হয়েছে।':'Post link copied.');}}>↗ {language === 'bn' ? 'শেয়ার' : 'Share'}</button></div>
+                    <div className="post-actions"><div className="reaction-control" onMouseEnter={()=>{if(window.matchMedia('(hover: hover) and (pointer: fine)').matches)setReactionMenu(post.id);}} onMouseLeave={e=>{if(window.matchMedia('(hover: hover) and (pointer: fine)').matches){const next=e.relatedTarget as Node|null;if(!next||!e.currentTarget.contains(next))setReactionMenu(current=>current===post.id?null:current);}}} onPointerDown={e=>startReactionPress(e,post.id)} onPointerMove={reactionPointerMove} onPointerUp={e=>finishReactionPress(post.id,e)} onPointerCancel={cancelReactionPress}><button className={post.myReaction?'reacted':''} aria-pressed={Boolean(post.myReaction)} onContextMenu={e=>e.preventDefault()} onClick={()=>{if(suppressReactionClick.current){suppressReactionClick.current=false;return;}if(post.myReaction){choosePostReaction(post.id,null);return;}choosePostReaction(post.id,'tea');}}>{reactionChoices.find(r=>r.value===post.myReaction)?.emoji||'☕'} {reactionChoices.find(r=>r.value===post.myReaction)?.label|| (language==='bn'?'চা':'Tea')}</button>{reactionMenu===post.id && <div className="reaction-picker" ref={reactionPickerRef}>{reactionChoices.map(r=><button data-reaction={r.value} className={reactionHighlight===r.value?'highlighted':''} key={r.value} title={r.label} aria-label={r.label} onPointerEnter={()=>setReactionHighlight(r.value)} onClick={()=>choosePostReaction(post.id,r.value)}>{r.emoji}</button>)}</div>}</div><button onClick={()=>openComments(post)}>💬 {language === 'bn' ? 'মন্তব্য' : 'Comment'}</button><button onClick={()=>{navigator.clipboard?.writeText(window.location.origin+'/#post-'+post.id);setMessage(language==='bn'?'পোস্টের লিংক কপি হয়েছে।':'Post link copied.');}}>↗ {language === 'bn' ? 'শেয়ার' : 'Share'}</button></div>
                   </article>)}
                 </section>
                  </>}
