@@ -133,6 +133,9 @@ export default function App() {
   const [activityTargetFilter,setActivityTargetFilter]=useState<'all'|'post'|'user'|'comment'|'group_rule'>('all');
   const [activitySort,setActivitySort]=useState<'newest'|'oldest'>('newest');
   const [reportRows,setReportRows]=useState<ReportEntry[]>([]);
+  const [reportQuery,setReportQuery]=useState('');
+  const [reportTargetFilter,setReportTargetFilter]=useState<'all'|'post'|'comment'>('all');
+  const [reportSort,setReportSort]=useState<'newest'|'oldest'>('oldest');
   const [rejectingPostId,setRejectingPostId]=useState<number|null>(null);
   const [groupRules,setGroupRules]=useState<GroupRule[]>([]);
   const [managedGroupRules,setManagedGroupRules]=useState<GroupRule[]>([]);
@@ -1227,7 +1230,36 @@ const verificationToken = new URLSearchParams(window.location.search).get('token
                    })()}
                 </div>
               )}
-              {adminTab === 'reports' && <div className="admin-panel"><h3>{language==='bn'?'অমীমাংসিত রিপোর্ট':'Unresolved Reports'}</h3>{reportRows.length?reportRows.map(report=><div className="pending-post-row" key={report.id}><strong>{report.target_type==='post'?'Post':'Comment'} · {report.target_author||'Unknown author'}</strong><p>{report.target_body||'Content unavailable'}</p><small>Reported by {report.reporter_name} · {report.reason.replaceAll('_',' ')} · {new Date(report.created_at).toLocaleString()}</small>{report.details&&<p>{report.details}</p>}<div className="request-actions"><button disabled={adminBusy} onClick={()=>decideReport(report.id,'keep')}>Keep content</button><button className="reject-button" disabled={adminBusy} onClick={()=>decideReport(report.id,'remove')}>Remove content</button></div></div>):<p className="admin-muted">No unresolved reports.</p>}</div>}
+              {adminTab === 'reports' && (
+                <div className="admin-panel">
+                  <div className="pending-post-heading"><div><h3>{language==='bn'?'অমীমাংসিত রিপোর্ট':'Unresolved Reports'}</h3><small>{reportRows.length} {language==='bn'?'টি অপেক্ষমাণ রিপোর্ট':'pending reports'}</small></div><button type="button" className="pending-refresh-button" disabled={adminBusy} onClick={async()=>{setAdminBusy(true);setAdminError('');try{const response=await fetch('/api/admin/reports',{credentials:'include'});const data=await response.json();if(!response.ok)throw new Error(data.error||'Could not refresh reports.');setReportRows(data.reports||[]);}catch(err){setAdminError(err instanceof Error?err.message:'Could not refresh reports.');}finally{setAdminBusy(false);}}}>{language==='bn'?'রিফ্রেশ':'Refresh'}</button></div>
+                  <div className="report-tools">
+                    <input type="search" value={reportQuery} onChange={event=>setReportQuery(event.target.value)} placeholder={language==='bn'?'রিপোর্টার, লেখক, কারণ বা কনটেন্ট খুঁজুন…':'Search reporter, author, reason or content…'} aria-label={language==='bn'?'রিপোর্ট খুঁজুন':'Search reports'}/>
+                    <select value={reportTargetFilter} onChange={event=>setReportTargetFilter(event.target.value as 'all'|'post'|'comment')} aria-label={language==='bn'?'কনটেন্টের ধরন':'Filter content type'}>
+                      <option value="all">{language==='bn'?'সব ধরনের কনটেন্ট':'All content types'}</option><option value="post">{language==='bn'?'পোস্ট':'Posts'}</option><option value="comment">{language==='bn'?'মন্তব্য':'Comments'}</option>
+                    </select>
+                    <select value={reportSort} onChange={event=>setReportSort(event.target.value as 'newest'|'oldest')} aria-label={language==='bn'?'সময় অনুযায়ী সাজান':'Sort by date'}>
+                      <option value="oldest">{language==='bn'?'পুরোনো আগে':'Oldest first'}</option><option value="newest">{language==='bn'?'নতুন আগে':'Newest first'}</option>
+                    </select>
+                  </div>
+                  {(() => {
+                    const query=reportQuery.trim().toLocaleLowerCase();
+                    const visible=[...reportRows].filter(report=>{
+                      const searchable=[report.reporter_name,report.target_author||'',report.target_body||'',report.reason,report.details||'',report.target_type,String(report.target_id),String(report.id)].join(' ').toLocaleLowerCase();
+                      return (!query||searchable.includes(query))&&(reportTargetFilter==='all'||report.target_type===reportTargetFilter);
+                    }).sort((a,b)=>reportSort==='newest'?new Date(b.created_at).getTime()-new Date(a.created_at).getTime():new Date(a.created_at).getTime()-new Date(b.created_at).getTime());
+                    return <><p className="activity-result-count">{language==='bn'?'দেখানো হচ্ছে ':'Showing '}{visible.length}{language==='bn'?' / ':' of '}{reportRows.length}</p>
+                      {visible.length?visible.map(report=><div className="pending-post-row report-row" key={report.id}>
+                        <div className="report-row-heading"><strong>{report.target_type==='post'?(language==='bn'?'পোস্ট':'Post'):(language==='bn'?'মন্তব্য':'Comment')} · {report.target_author|| (language==='bn'?'অজানা লেখক':'Unknown author')}</strong><small>#{report.id} · {new Date(report.created_at).toLocaleString(language==='bn'?'bn-BD':'en-GB')}</small></div>
+                        <p>{report.target_body|| (language==='bn'?'কনটেন্ট পাওয়া যায়নি':'Content unavailable')}</p>
+                        <div className="report-meta"><span>{language==='bn'?'রিপোর্ট করেছেন: ':'Reported by: '}<strong>{report.reporter_name}</strong></span><span>{language==='bn'?'কারণ: ':'Reason: '}<strong>{report.reason.replaceAll('_',' ')}</strong></span></div>
+                        {report.details&&<div className="report-details"><strong>{language==='bn'?'বিস্তারিত':'Details'}:</strong> {report.details}</div>}
+                        <div className="request-actions"><button disabled={adminBusy} onClick={()=>decideReport(report.id,'keep')}>{language==='bn'?'কনটেন্ট রাখুন':'Keep content'}</button><button className="reject-button" disabled={adminBusy} onClick={()=>decideReport(report.id,'remove')}>{language==='bn'?'কনটেন্ট সরান':'Remove content'}</button></div>
+                      </div>):<p className="admin-muted">{language==='bn'?'এই ফিল্টারে কোনো রিপোর্ট পাওয়া যায়নি।':'No reports match these filters.'}</p>}
+                    </>;
+                  })()}
+                </div>
+              )}
               {adminTab === 'activity' && (
                 <div className="admin-panel">
                   <div className="pending-post-heading"><div><h3>{language==='bn'?'অ্যাক্টিভিটি লগ':'Activity Log'}</h3><small>{activityRows.length} {language==='bn'?'টি সাম্প্রতিক কার্যক্রম':'recent entries (up to 100)'}</small></div><button type="button" className="pending-refresh-button" disabled={adminBusy} onClick={async()=>{setAdminBusy(true);setAdminError('');try{const response=await fetch('/api/admin/activity',{credentials:'include'});const data=await response.json();if(!response.ok)throw new Error(data.error||'Could not refresh activity.');setActivityRows(data.activity||[]);}catch(err){setAdminError(err instanceof Error?err.message:'Could not refresh activity.');}finally{setAdminBusy(false);}}}>{language==='bn'?'রিফ্রেশ':'Refresh'}</button></div>
